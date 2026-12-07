@@ -3,66 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Desi Akhada — Camera Check</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #1a1816;
-      color: #faf7f2;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-      padding: 20px;
-    }
-    video {
-      width: 100%;
-      max-width: 640px;
-      border-radius: 12px;
-      border: 2px solid #e5a924;
-      transform: scaleX(-1);
-      background: #000;
-      margin-top: 16px;
-    }
-    button {
-      padding: 12px 24px;
-      font-size: 16px;
-      font-weight: 600;
-      border: none;
-      border-radius: 8px;
-      background: #c45b33;
-      color: #faf7f2;
-      cursor: pointer;
-    }
-    #status { color: #e5a924; margin-top: 12px; }
-  </style>
+  <title>Desi Akhada — Live AI Posture Coach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <main>
-    <h1>Desi Akhada — Step 1 Test</h1>
-    <button id="startBtn">Enable Camera</button>
-    <p id="status">Click the button to verify webcam access.</p>
-    <video id="webcam" autoplay playsinline muted></video>
+  <!-- Interactive Desi Akhada SVG Background (auto-pauses when camera is active) -->
+  <div class="akhada-bg" id="akhadaBg" aria-hidden="true">
+    <!-- Subtle Traditional Arch Pattern -->
+    <svg class="bg-arch" viewBox="0 0 800 400" fill="none">
+      <path d="M40 400 V190 C40 90 200 70 400 20 C600 70 760 90 760 190 V400" stroke="currentColor" stroke-width="2" />
+      <path d="M90 400 V210 C90 125 225 105 400 62 C575 105 710 125 710 210 V400" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 8" />
+    </svg>
+
+    <!-- Stylized Gada (Mace) Vector -->
+    <svg class="bg-element bg-gada" viewBox="0 0 180 420" fill="none">
+      <rect x="82" y="18" width="16" height="240" rx="8" fill="currentColor" />
+      <rect x="74" y="14" width="32" height="14" rx="7" fill="currentColor" />
+      <circle cx="90" cy="318" r="68" fill="currentColor" />
+      <path d="M42 292 Q90 318 138 292 M34 320 Q90 346 146 320 M46 348 Q90 370 134 348" stroke="#FAF6EE" stroke-width="4" stroke-linecap="round" opacity="0.55" />
+    </svg>
+
+    <!-- Stylized Mugdar (Indian Club) Pair -->
+    <svg class="bg-element bg-mugdar" viewBox="0 0 220 360" fill="none">
+      <g transform="rotate(-14 75 180)">
+        <circle cx="75" cy="40" r="14" fill="currentColor" />
+        <rect x="68" y="48" width="14" height="54" rx="6" fill="currentColor" />
+        <path d="M58 102 C46 155 42 240 50 310 C54 328 96 328 100 310 C108 240 104 155 92 102 Z" fill="currentColor" />
+      </g>
+      <g transform="rotate(14 145 190)" opacity="0.72">
+        <circle cx="145" cy="48" r="14" fill="currentColor" />
+        <rect x="138" y="56" width="14" height="54" rx="6" fill="currentColor" />
+        <path d="M128 110 C116 163 112 248 120 318 C124 336 166 336 170 318 C178 248 174 163 162 110 Z" fill="currentColor" />
+      </g>
+    </svg>
+
+    <!-- Floating Mitti & Haldi Dust Motes -->
+    <span class="mote m1"></span>
+    <span class="mote m2"></span>
+    <span class="mote m3"></span>
+    <span class="mote m4"></span>
+    <span class="mote m5"></span>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark"></span>
+        <span>Desi <strong>Akhada</strong></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#catalog">Exercises</a>
+        <a href="#studio">Live Tracker</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="pill">On-Device AI Posture Coach</div>
+      <h1>Modern Strength.<br /><span class="accent-text">Desi Akhada Discipline.</span></h1>
+      <p class="hero-sub">
+        Pick any exercise, set your reps and rest timer, and turn on your camera for real-time green/red posture correction directly on your screen.
+      </p>
+      <div class="hero-actions">
+        <a href="#catalog" class="btn btn-primary">Choose Exercise</a>
+        <a href="#studio" class="btn btn-ghost">Open Camera Studio</a>
+      </div>
+    </section>
+
+    <!-- Exercise Library -->
+    <section id="catalog" class="section container">
+      <div class="section-head">
+        <div>
+          <h2>Vyayam Catalog</h2>
+          <p class="muted">Select an exercise to load its posture rules and camera guide.</p>
+        </div>
+        <input id="searchInput" type="search" class="search-input" placeholder="Search English or Akhada name..." aria-label="Search exercises" />
+      </div>
+
+      <div id="filterRow" class="filter-row"></div>
+      <div id="exerciseGrid" class="exercise-grid"></div>
+    </section>
+
+    <!-- Workout Studio + Camera Overlay -->
+    <section id="studio" class="section container">
+      <div class="studio-card">
+        <div class="studio-header">
+          <div>
+            <span id="selectedAngleBadge" class="angle-badge">Side View Recommended</span>
+            <h2 id="selectedTitle">Bodyweight Squat</h2>
+            <p id="selectedAkhada" class="akhada-sub">Akhada Name: Baithak</p>
+            <p id="selectedCue" class="cue-text">Stand sideways so hip, knee, and ankle are visible.</p>
+          </div>
+          <label class="voice-toggle">
+            <input type="checkbox" id="voiceToggle" checked />
+            <span>Voice Coach</span>
+          </label>
+        </div>
+
+        <!-- Sets, Reps, Rest Setup -->
+        <div class="controls-grid">
+          <div class="control-box">
+            <label for="setsInput">Sets</label>
+            <input type="number" id="setsInput" min="1" max="20" value="3" />
+          </div>
+          <div class="control-box">
+            <label for="repsInput" id="repsLabel">Reps per Set</label>
+            <input type="number" id="repsInput" min="1" max="100" value="12" />
+          </div>
+          <div class="control-box">
+            <label for="restInput">Rest (sec)</label>
+            <input type="number" id="restInput" min="5" max="300" step="5" value="45" />
+          </div>
+          <div class="control-actions">
+            <button id="startCamBtn" class="btn btn-primary">Start Camera</button>
+            <button id="stopCamBtn" class="btn btn-danger" hidden>Stop</button>
+            <button id="resetBtn" class="btn btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <!-- Live Stats Strip -->
+        <div class="hud-strip">
+          <div class="hud-tile">
+            <span class="hud-label">Set</span>
+            <strong id="statSet">1 / 3</strong>
+          </div>
+          <div class="hud-tile">
+            <span class="hud-label" id="statRepLabel">Reps</span>
+            <strong id="statRep">0 / 12</strong>
+          </div>
+          <div class="hud-tile">
+            <span class="hud-label">Joint Angle</span>
+            <strong id="statAngle">--°</strong>
+          </div>
+          <div class="hud-tile hud-feedback" id="formBanner">
+            <span class="hud-label">Posture Status</span>
+            <strong id="formText">Ready to begin</strong>
+          </div>
+        </div>
+
+        <!-- Camera + Posture Overlay Canvas -->
+        <div class="camera-stage" id="cameraStage">
+          <video id="webcam" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+
+          <div class="stage-overlay" id="idleOverlay">
+            <div class="idle-card">
+              <p>Camera is off. Click <strong>Start Camera</strong> above to load live AI tracking.</p>
+              <small>Video stays 100% on your device—nothing is recorded or uploaded.</small>
+            </div>
+          </div>
+
+          <div class="stage-overlay" id="loadingOverlay" hidden>
+            <div class="idle-card">
+              <div class="spinner"></div>
+              <p id="loadingText">Loading AI Posture Model...</p>
+            </div>
+          </div>
+
+          <div class="stage-overlay rest-mode" id="restOverlay" hidden>
+            <div class="rest-card">
+              <span class="pill">Rest Time</span>
+              <div id="restCountdown" class="countdown">45</div>
+              <p>Catch your breath. Next set starts automatically.</p>
+              <button id="skipRestBtn" class="btn btn-primary">Skip Rest</button>
+            </div>
+          </div>
+
+          <div class="stage-overlay complete-mode" id="completeOverlay" hidden>
+            <div class="rest-card">
+              <span class="pill">Session Complete</span>
+              <h3>Shaabaash!</h3>
+              <p id="completeSummary">All sets finished cleanly.</p>
+              <button id="restartBtn" class="btn btn-primary">Do Again</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <script>
-    const btn = document.getElementById('startBtn');
-    const video = document.getElementById('webcam');
-    const status = document.getElementById('status');
+  <footer class="footer container">
+    <p>Desi Akhada • Runs 100% client-side with MediaPipe Pose Landmarker</p>
+  </footer>
 
-    btn.addEventListener('click', async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
-        video.srcObject = stream;
-        status.textContent = 'Camera active. Ready for AI pose tracking.';
-      } catch (err) {
-        status.textContent = 'Camera error: ' + err.message;
-      }
-    });
-  </script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
