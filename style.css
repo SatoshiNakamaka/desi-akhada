@@ -36,6 +36,7 @@ body {
   color: var(--ink);
   line-height: 1.5;
   overflow-x: hidden;
+  transition: background 0.45s ease;
 }
 
 .container {
@@ -43,6 +44,82 @@ body {
   margin: 0 auto;
   position: relative;
   z-index: 2;
+}
+
+/* ==================== GYM <-> FOOD SWITCH TRANSITION ==================== */
+.mode-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(251, 246, 238, 0.96), rgba(245, 236, 223, 0.98));
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mode-curtain.active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.curtain-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 38px;
+  border-radius: 28px;
+  background: var(--surface);
+  border: 2px solid var(--haldi);
+  box-shadow: 0 24px 54px rgba(196, 83, 45, 0.2);
+  transform: translateY(10px) scale(0.92);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mode-curtain.active .curtain-badge {
+  transform: translateY(0) scale(1);
+}
+
+.curtain-icon {
+  font-size: 2.5rem;
+  display: inline-block;
+  animation: iconFlip 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.curtain-label {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--mitti);
+}
+
+@keyframes iconFlip {
+  0% { transform: rotate(-28deg) scale(0.6); opacity: 0.3; }
+  60% { transform: rotate(8deg) scale(1.12); opacity: 1; }
+  100% { transform: rotate(0deg) scale(1); opacity: 1; }
+}
+
+.realm-view[hidden] {
+  display: none;
+}
+
+.realm-view.view-enter {
+  animation: viewSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes viewSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Interactive Akhada Background */
@@ -102,7 +179,6 @@ body {
 .m4 { width: 12px; height: 12px; top: 38%; left: 72%; animation-delay: -9s; }
 .m5 { width: 9px; height: 9px; top: 16%; left: 56%; background: var(--mitti); animation-delay: -11s; }
 
-/* Pause background motion during live tracking to maximize webcam FPS */
 body.camera-active .bg-element,
 body.camera-active .mote {
   animation-play-state: paused;
@@ -118,13 +194,13 @@ body.camera-active .mote {
   50% { transform: translate3d(18px, -24px, 0); }
 }
 
-/* Header */
+/* Header & Gym <-> Food Switcher Pill */
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
   backdrop-filter: blur(14px);
-  background: rgba(251, 246, 238, 0.84);
+  background: rgba(251, 246, 238, 0.88);
   border-bottom: 1px solid var(--border);
 }
 
@@ -132,7 +208,9 @@ body.camera-active .mote {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0;
+  gap: 12px;
+  padding: 12px 0;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -153,16 +231,81 @@ body.camera-active .mote {
   box-shadow: 0 0 0 4px rgba(229, 169, 36, 0.25);
 }
 
+.realm-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 3px rgba(27, 22, 19, 0.06);
+}
+
+.realm-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--mitti), #d96b27);
+  box-shadow: 0 6px 16px rgba(196, 83, 45, 0.3);
+  transition: transform 0.36s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+body[data-mode="ahar"] .realm-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
+.realm-btn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+.realm-btn.active {
+  color: #fff;
+}
+
+.realm-ico {
+  width: 17px;
+  height: 17px;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.realm-btn.active .realm-ico {
+  transform: rotate(-10deg) scale(1.1);
+}
+
 .nav-links {
   display: flex;
-  gap: 20px;
+  gap: 18px;
+}
+
+.nav-links[hidden] {
+  display: none;
 }
 
 .nav-links a {
   text-decoration: none;
   color: var(--muted);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   transition: color 0.2s ease;
 }
 
@@ -172,7 +315,7 @@ body.camera-active .mote {
 
 /* Hero */
 .hero {
-  padding: 72px 0 36px;
+  padding: 64px 0 32px;
   text-align: center;
 }
 
@@ -190,7 +333,7 @@ body.camera-active .mote {
 
 .hero h1 {
   margin: 16px auto 14px;
-  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  font-size: clamp(2.1rem, 5vw, 3.5rem);
   line-height: 1.08;
   letter-spacing: -0.03em;
   max-width: 780px;
@@ -203,10 +346,10 @@ body.camera-active .mote {
 }
 
 .hero-sub {
-  max-width: 620px;
-  margin: 0 auto 28px;
+  max-width: 630px;
+  margin: 0 auto 26px;
   color: var(--muted);
-  font-size: 1.06rem;
+  font-size: 1.05rem;
 }
 
 .hero-actions {
@@ -221,12 +364,12 @@ body.camera-active .mote {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 22px;
+  padding: 11px 20px;
   border-radius: 12px;
   border: 1px solid transparent;
   font: inherit;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease;
@@ -239,7 +382,7 @@ body.camera-active .mote {
 .btn-primary {
   background: var(--mitti);
   color: #fff;
-  box-shadow: 0 8px 20px rgba(196, 83, 45, 0.28);
+  box-shadow: 0 8px 20px rgba(196, 83, 45, 0.26);
 }
 
 .btn-primary:hover {
@@ -262,9 +405,15 @@ body.camera-active .mote {
   color: #fff;
 }
 
+.btn-sm {
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  border-radius: 10px;
+}
+
 /* Sections */
 .section {
-  padding: 40px 0;
+  padding: 36px 0;
 }
 
 .section-head {
@@ -278,7 +427,7 @@ body.camera-active .mote {
 
 .section-head h2 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: 1.75rem;
   letter-spacing: -0.02em;
 }
 
@@ -288,7 +437,7 @@ body.camera-active .mote {
 }
 
 .search-input {
-  width: min(320px, 100%);
+  width: min(340px, 100%);
   padding: 11px 16px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -329,7 +478,7 @@ body.camera-active .mote {
   border-color: var(--ink);
 }
 
-/* Exercise Grid */
+/* Exercise Grid & Cards */
 .exercise-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
@@ -467,7 +616,8 @@ body.camera-active .mote {
   margin-bottom: 18px;
 }
 
-.control-box label {
+.control-box label,
+.grams-box label {
   display: block;
   font-size: 0.82rem;
   font-weight: 700;
@@ -475,7 +625,8 @@ body.camera-active .mote {
   margin-bottom: 5px;
 }
 
-.control-box input {
+.control-box input,
+.grams-box input {
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
@@ -602,11 +753,292 @@ body.camera-active .mote {
   to { transform: rotate(360deg); }
 }
 
+/* ==================== AHAR (FOOD & NUTRITION) ==================== */
+.ahar-workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.food-results-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 12px;
+  max-height: 690px;
+  overflow-y: auto;
+  box-shadow: var(--shadow);
+}
+
+.food-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.food-item-btn {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
+  background: var(--bg);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.food-item-btn:hover {
+  border-color: var(--haldi);
+  transform: translateX(2px);
+}
+
+.food-item-btn.selected {
+  border-color: var(--mitti);
+  background: #fff8f0;
+}
+
+.food-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--mitti);
+  margin-bottom: 3px;
+}
+
+.food-item-btn strong {
+  display: block;
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+.food-item-macros {
+  margin-top: 5px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.food-inspector-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: clamp(18px, 2.8vw, 28px);
+  box-shadow: var(--shadow);
+}
+
+.inspector-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.inspector-top h3 {
+  margin: 8px 0 2px;
+  font-size: 1.45rem;
+}
+
+.grams-box {
+  width: 120px;
+}
+
+.quick-grams {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 18px;
+}
+
+.gram-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gram-chip.active,
+.gram-chip:hover {
+  background: var(--mitti);
+  color: #fff;
+  border-color: var(--mitti);
+}
+
+.macro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 10px;
+}
+
+.macro-tile {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.macro-tile.highlight {
+  background: #1b1613;
+  color: #fff;
+  border-color: #1b1613;
+}
+
+.macro-tile span {
+  display: block;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+  font-weight: 700;
+}
+
+.macro-tile strong {
+  font-size: 1.25rem;
+}
+
+.inspector-actions {
+  margin: 18px 0;
+}
+
+.micro-section h4 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.micro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 10px;
+}
+
+.micro-tile {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.micro-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.micro-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(27, 22, 19, 0.1);
+  overflow: hidden;
+}
+
+.micro-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mitti), var(--haldi));
+}
+
+/* Multi-Ingredient Builder & Saved Foods */
+.builder-save-bar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.builder-name-input {
+  flex: 1;
+  min-width: 240px;
+  width: auto;
+}
+
+.builder-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.builder-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.builder-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.builder-row-controls input {
+  width: 84px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-weight: 700;
+}
+
+.builder-totals {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--border);
+}
+
+.builder-totals-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.builder-totals-head h3 {
+  margin: 0;
+}
+
+.saved-foods-wrap {
+  margin-top: 34px;
+}
+
+.saved-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .footer {
   text-align: center;
   padding: 24px 0 48px;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+@media (max-width: 860px) {
+  .ahar-workspace {
+    grid-template-columns: 1fr;
+  }
+  .food-results-panel {
+    max-height: 320px;
+  }
 }
 
 @media (max-width: 780px) {
