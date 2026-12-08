@@ -181,21 +181,21 @@ function switchRealm(target, clickEvent = null) {
     incomingView.classList.add('view-enter');
 
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, 410);
+  }, 680);
 
   // Phase 3: Zoom-through reveal into the new view
   setTimeout(() => {
     els.modeCurtain.classList.remove('expanding');
     els.modeCurtain.classList.add('revealing');
     document.body.classList.remove('is-morphing');
-  }, 660);
+  }, 1280);
 
   // Phase 4: Clean up after reveal finishes
   setTimeout(() => {
     els.modeCurtain.classList.remove('revealing', 'to-ahar', 'to-vyayam');
     incomingView.classList.remove('view-enter');
     isMorphing = false;
-  }, 1050);
+  }, 1800);
 }
 
 els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
