@@ -10,11 +10,52 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body data-mode="vyayam">
-  <!-- Mode Switch Transition Curtain (Gym <-> Food animation) -->
+ <!-- Kinetic Radial Morph Transition (Vyayam <-> Ahar) -->
   <div class="mode-curtain" id="modeCurtain" aria-hidden="true">
-    <div class="curtain-badge">
-      <span class="curtain-icon" id="curtainIcon">🏋️</span>
-      <span class="curtain-label" id="curtainLabel">Vyayam</span>
+    <div class="morph-stage">
+      <svg class="morph-svg" viewBox="0 0 220 220" fill="none">
+        <!-- Expanding Impact Shockwaves -->
+        <circle class="morph-ring ring-1" cx="110" cy="110" r="52" />
+        <circle class="morph-ring ring-2" cx="110" cy="110" r="74" />
+
+        <!-- Bursting Akhada / Spice Sparks -->
+        <g class="morph-sparks">
+          <circle class="spark s1" cx="110" cy="110" r="5" />
+          <circle class="spark s2" cx="110" cy="110" r="4" />
+          <circle class="spark s3" cx="110" cy="110" r="5" />
+          <circle class="spark s4" cx="110" cy="110" r="4" />
+          <circle class="spark s5" cx="110" cy="110" r="5" />
+          <circle class="spark s6" cx="110" cy="110" r="4" />
+        </g>
+
+        <!-- VYAYAM VECTOR: Barbell + Heavy Plates -->
+        <g class="morph-icon morph-gym">
+          <rect class="gym-bar" x="48" y="104" width="124" height="12" rx="6" fill="#1b1613" />
+          <rect class="gym-plate-l1" x="52" y="76" width="16" height="68" rx="6" fill="#c4532d" />
+          <rect class="gym-plate-l2" x="34" y="88" width="14" height="44" rx="5" fill="#e5a924" />
+          <rect class="gym-plate-r1" x="152" y="76" width="16" height="68" rx="6" fill="#c4532d" />
+          <rect class="gym-plate-r2" x="172" y="88" width="14" height="44" rx="5" fill="#e5a924" />
+          <circle cx="110" cy="110" r="8" fill="#e5a924" stroke="#1b1613" stroke-width="3" />
+        </g>
+
+        <!-- AHAR VECTOR: Steaming Brass / Clay Akhada Bowl -->
+        <g class="morph-icon morph-ahar">
+          <!-- Animated Steam Curls -->
+          <path class="steam st1" d="M84 82 C78 70, 90 62, 84 50" stroke="#e5a924" stroke-width="5" stroke-linecap="round" />
+          <path class="steam st2" d="M110 76 C104 62, 116 54, 110 40" stroke="#c4532d" stroke-width="5" stroke-linecap="round" />
+          <path class="steam st3" d="M136 82 C130 70, 142 62, 136 50" stroke="#e5a924" stroke-width="5" stroke-linecap="round" />
+          <!-- Bowl Body & Rim -->
+          <path d="M46 106 H174 C172 146, 148 168, 110 168 C72 168, 48 146, 46 106 Z" fill="#c4532d" />
+          <rect x="40" y="98" width="140" height="14" rx="7" fill="#1b1613" />
+          <path d="M68 124 Q110 140 152 124" stroke="#e5a924" stroke-width="4.5" stroke-linecap="round" opacity="0.85" />
+          <rect x="84" y="168" width="52" height="10" rx="5" fill="#1b1613" />
+        </g>
+      </svg>
+
+      <div class="morph-text-wrap">
+        <span class="morph-kicker" id="curtainKicker">Switching Mode</span>
+        <span class="curtain-label" id="curtainLabel">Ahar • Food Lab</span>
+      </div>
     </div>
   </div>
 
