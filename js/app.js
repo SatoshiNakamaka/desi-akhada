@@ -123,50 +123,83 @@ function persistSavedFoods() {
   }
 }
 
-// ==================== GYM <-> FOOD ANIMATED SWITCH ====================
-function switchRealm(target) {
-  if (state.realm === target) return;
+// ==================== GYM <-> FOOD KINETIC MORPH SWITCH ====================
+let isMorphing = false;
+
+function switchRealm(target, clickEvent = null) {
+  if (state.realm === target || isMorphing) return;
+  isMorphing = true;
+
+  const outgoingView = state.realm === 'vyayam' ? els.vyayamView : els.aharView;
+  const incomingView = target === 'vyayam' ? els.vyayamView : els.aharView;
+  const isVyayam = target === 'vyayam';
   state.realm = target;
 
-  // Automatically stop webcam if active when moving to Ahar
-  if (target === 'ahar' && tracker.running) {
+  // Automatically stop webcam if active when switching to Ahar
+  if (!isVyayam && tracker.running) {
     stopCameraSession();
   }
 
-  // Trigger brief gym-to-food curtain morph
-  els.curtainIcon.textContent = target === 'ahar' ? '🥣' : '🏋️';
-  els.curtainLabel.textContent = target === 'ahar' ? 'Ahar • Food Lab' : 'Vyayam • Akhada';
-  els.modeCurtain.classList.add('active');
+  // Originate the radial liquid wave directly from the clicked switcher button
+  const triggerBtn = clickEvent?.currentTarget || (isVyayam ? els.modeVyayamBtn : els.modeAharBtn);
+  const rect = triggerBtn.getBoundingClientRect();
+  els.modeCurtain.style.setProperty('--tx', `${Math.round(rect.left + rect.width / 2)}px`);
+  els.modeCurtain.style.setProperty('--ty', `${Math.round(rect.top + rect.height / 2)}px`);
 
+  // Update morph text & direction classes
+  const kickerEl = document.getElementById('curtainKicker');
+  if (kickerEl) kickerEl.textContent = isVyayam ? 'Entering Training Ground' : 'Entering Nutrition Lab';
+  els.curtainLabel.textContent = isVyayam ? 'Vyayam • Akhada' : 'Ahar • Food Lab';
+
+  // Reset classes & force reflow so SVG animations replay cleanly every time
+  els.modeCurtain.classList.remove('expanding', 'revealing', 'to-ahar', 'to-vyayam');
+  void els.modeCurtain.offsetWidth;
+
+  document.body.classList.add('is-morphing');
   document.body.dataset.mode = target;
-  els.modeVyayamBtn.classList.toggle('active', target === 'vyayam');
-  els.modeAharBtn.classList.toggle('active', target === 'ahar');
-  els.modeVyayamBtn.setAttribute('aria-selected', String(target === 'vyayam'));
-  els.modeAharBtn.setAttribute('aria-selected', String(target === 'ahar'));
+  outgoingView.classList.add('view-morph-out');
 
+  els.modeVyayamBtn.classList.toggle('active', isVyayam);
+  els.modeAharBtn.classList.toggle('active', !isVyayam);
+  els.modeVyayamBtn.setAttribute('aria-selected', String(isVyayam));
+  els.modeAharBtn.setAttribute('aria-selected', String(!isVyayam));
+
+  // Phase 1: Expand radial wave + morph SVG barbell <-> steaming bowl
+  els.modeCurtain.classList.add('expanding', isVyayam ? 'to-vyayam' : 'to-ahar');
+
+  // Phase 2: Swap underlying views right behind the morph apex
   setTimeout(() => {
-    const isVyayam = target === 'vyayam';
-    els.vyayamView.hidden = !isVyayam;
-    els.aharView.hidden = isVyayam;
+    outgoingView.hidden = true;
+    outgoingView.classList.remove('view-morph-out');
+
     els.vyayamNav.hidden = !isVyayam;
     els.aharNav.hidden = isVyayam;
 
-    const activeView = isVyayam ? els.vyayamView : els.aharView;
-    activeView.classList.remove('view-enter');
-    void activeView.offsetWidth;
-    activeView.classList.add('view-enter');
+    incomingView.hidden = false;
+    incomingView.classList.remove('view-enter');
+    void incomingView.offsetWidth;
+    incomingView.classList.add('view-enter');
 
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, 160);
+  }, 410);
 
+  // Phase 3: Zoom-through reveal into the new view
   setTimeout(() => {
-    els.modeCurtain.classList.remove('active');
-  }, 430);
+    els.modeCurtain.classList.remove('expanding');
+    els.modeCurtain.classList.add('revealing');
+    document.body.classList.remove('is-morphing');
+  }, 660);
+
+  // Phase 4: Clean up after reveal finishes
+  setTimeout(() => {
+    els.modeCurtain.classList.remove('revealing', 'to-ahar', 'to-vyayam');
+    incomingView.classList.remove('view-enter');
+    isMorphing = false;
+  }, 1050);
 }
 
-els.modeVyayamBtn.addEventListener('click', () => switchRealm('vyayam'));
-els.modeAharBtn.addEventListener('click', () => switchRealm('ahar'));
-
+els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
+els.modeAharBtn.addEventListener('click', (e) => switchRealm('ahar', e));
 // ==================== VYAYAM (WORKOUT & POSE) ====================
 function speak(text, force = false) {
   if (!els.voiceToggle.checked || !('speechSynthesis' in window)) return;
