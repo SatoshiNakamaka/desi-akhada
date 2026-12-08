@@ -4,17 +4,24 @@ import {
   LOCAL_FOODS,
   DAILY_VALUES,
   MICRO_META,
+  getPortionConfig,
   scaleNutrients,
   sumNutrients,
+  normalizeScannedItem,
   searchRemoteFoods
 } from './ahar.js';
+import {
+  FoodScanner,
+  fileToBase64,
+  analyzeFoodFrames
+} from './food-scanner.js';
 
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
+const GEMINI_KEY_STORAGE = 'desi_akhada_gemini_key_v1';
 
 const els = {
   // Realm Switcher
   modeCurtain: document.getElementById('modeCurtain'),
-  curtainIcon: document.getElementById('curtainIcon'),
   curtainLabel: document.getElementById('curtainLabel'),
   modeVyayamBtn: document.getElementById('modeVyayamBtn'),
   modeAharBtn: document.getElementById('modeAharBtn'),
@@ -59,7 +66,7 @@ const els = {
   completeSummary: document.getElementById('completeSummary'),
   restartBtn: document.getElementById('restartBtn'),
 
-  // Ahar (Food) Elements
+  // Ahar Inspector & Count/Size Elements
   foodSearchInput: document.getElementById('foodSearchInput'),
   aharSearchStatus: document.getElementById('aharSearchStatus'),
   foodFilterRow: document.getElementById('foodFilterRow'),
@@ -67,8 +74,18 @@ const els = {
   inspSourceBadge: document.getElementById('inspSourceBadge'),
   inspName: document.getElementById('inspName'),
   inspLocal: document.getElementById('inspLocal'),
+  unitGramsBtn: document.getElementById('unitGramsBtn'),
+  unitCountBtn: document.getElementById('unitCountBtn'),
+  gramsPanel: document.getElementById('gramsPanel'),
+  countPanel: document.getElementById('countPanel'),
   inspGramsInput: document.getElementById('inspGramsInput'),
   quickGramsRow: document.getElementById('quickGramsRow'),
+  inspUnitLabel: document.getElementById('inspUnitLabel'),
+  inspCountInput: document.getElementById('inspCountInput'),
+  countDecBtn: document.getElementById('countDecBtn'),
+  countIncBtn: document.getElementById('countIncBtn'),
+  sizeChipsRow: document.getElementById('sizeChipsRow'),
+  portionEquivText: document.getElementById('portionEquivText'),
   inspMacroGrid: document.getElementById('inspMacroGrid'),
   inspMicroGrid: document.getElementById('inspMicroGrid'),
   addToBuilderBtn: document.getElementById('addToBuilderBtn'),
@@ -80,7 +97,38 @@ const els = {
   builderTotalWeight: document.getElementById('builderTotalWeight'),
   builderMacroGrid: document.getElementById('builderMacroGrid'),
   builderMicroGrid: document.getElementById('builderMicroGrid'),
-  savedFoodsGrid: document.getElementById('savedFoodsGrid')
+  savedFoodsGrid: document.getElementById('savedFoodsGrid'),
+
+  // AI Food Camera Scanner Elements
+  geminiKeyInput: document.getElementById('geminiKeyInput'),
+  saveGeminiKeyBtn: document.getElementById('saveGeminiKeyBtn'),
+  startFoodCamBtn: document.getElementById('startFoodCamBtn'),
+  snapFoodBtn: document.getElementById('snapFoodBtn'),
+  hoverScanBtn: document.getElementById('hoverScanBtn'),
+  stopFoodCamBtn: document.getElementById('stopFoodCamBtn'),
+  uploadFoodInput: document.getElementById('uploadFoodInput'),
+  foodWebcam: document.getElementById('foodWebcam'),
+  foodPreviewImg: document.getElementById('foodPreviewImg'),
+  foodIdleOverlay: document.getElementById('foodIdleOverlay'),
+  hoverHudOverlay: document.getElementById('hoverHudOverlay'),
+  hoverRingFill: document.getElementById('hoverRingFill'),
+  hoverRingPct: document.getElementById('hoverRingPct'),
+  hoverHudTitle: document.getElementById('hoverHudTitle'),
+  hoverHudSub: document.getElementById('hoverHudSub'),
+  foodAnalyzeOverlay: document.getElementById('foodAnalyzeOverlay'),
+  foodAnalyzeText: document.getElementById('foodAnalyzeText'),
+  hoverUpgradeBanner: document.getElementById('hoverUpgradeBanner'),
+  hoverUpgradeReason: document.getElementById('hoverUpgradeReason'),
+  triggerUpgradeHoverBtn: document.getElementById('triggerUpgradeHoverBtn'),
+  scanErrorMsg: document.getElementById('scanErrorMsg'),
+  scanResultsBox: document.getElementById('scanResultsBox'),
+  scanConfidenceBadge: document.getElementById('scanConfidenceBadge'),
+  scanDishTitle: document.getElementById('scanDishTitle'),
+  sendScanToBuilderBtn: document.getElementById('sendScanToBuilderBtn'),
+  saveScanAsFoodBtn: document.getElementById('saveScanAsFoodBtn'),
+  scanTotalMacros: document.getElementById('scanTotalMacros'),
+  scanItemsList: document.getElementById('scanItemsList'),
+  scanTotalMicros: document.getElementById('scanTotalMicros')
 };
 
 const state = {
@@ -101,9 +149,13 @@ const state = {
   foodSearch: '',
   remoteFoods: [],
   selectedFood: LOCAL_FOODS[0],
+  unitMode: 'grams', // 'grams' | 'count'
   selectedGrams: 100,
+  selectedCount: 1,
+  selectedSize: 'Medium',
   builderItems: [],
-  savedFoods: loadSavedFoods()
+  savedFoods: loadSavedFoods(),
+  lastScan: null
 };
 
 function loadSavedFoods() {
@@ -119,11 +171,19 @@ function persistSavedFoods() {
   try {
     localStorage.setItem(SAVED_FOODS_KEY, JSON.stringify(state.savedFoods));
   } catch {
-    // Ignore storage quota errors
+    // Ignore quota errors
   }
 }
 
-// ==================== GYM <-> FOOD KINETIC MORPH SWITCH ====================
+function loadGeminiKey() {
+  try {
+    return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+// ==================== MUGDAR <-> THALI KINETIC MORPH SWITCH ====================
 let isMorphing = false;
 
 function switchRealm(target, clickEvent = null) {
@@ -135,23 +195,19 @@ function switchRealm(target, clickEvent = null) {
   const isVyayam = target === 'vyayam';
   state.realm = target;
 
-  // Automatically stop webcam if active when switching to Ahar
-  if (!isVyayam && tracker.running) {
-    stopCameraSession();
-  }
+  // Release whichever camera is open so cameras never collide
+  if (!isVyayam && tracker.running) stopCameraSession();
+  if (isVyayam && foodScanner.running) closeFoodCamera();
 
-  // Originate the radial liquid wave directly from the clicked switcher button
   const triggerBtn = clickEvent?.currentTarget || (isVyayam ? els.modeVyayamBtn : els.modeAharBtn);
   const rect = triggerBtn.getBoundingClientRect();
   els.modeCurtain.style.setProperty('--tx', `${Math.round(rect.left + rect.width / 2)}px`);
   els.modeCurtain.style.setProperty('--ty', `${Math.round(rect.top + rect.height / 2)}px`);
 
-  // Update morph text & direction classes
   const kickerEl = document.getElementById('curtainKicker');
   if (kickerEl) kickerEl.textContent = isVyayam ? 'Entering Training Ground' : 'Entering Nutrition Lab';
   els.curtainLabel.textContent = isVyayam ? 'Vyayam • Akhada' : 'Ahar • Food Lab';
 
-  // Reset classes & force reflow so SVG animations replay cleanly every time
   els.modeCurtain.classList.remove('expanding', 'revealing', 'to-ahar', 'to-vyayam');
   void els.modeCurtain.offsetWidth;
 
@@ -164,10 +220,8 @@ function switchRealm(target, clickEvent = null) {
   els.modeVyayamBtn.setAttribute('aria-selected', String(isVyayam));
   els.modeAharBtn.setAttribute('aria-selected', String(!isVyayam));
 
-  // Phase 1: Expand radial wave + morph SVG barbell <-> steaming bowl
   els.modeCurtain.classList.add('expanding', isVyayam ? 'to-vyayam' : 'to-ahar');
 
-  // Phase 2: Swap underlying views right behind the morph apex
   setTimeout(() => {
     outgoingView.hidden = true;
     outgoingView.classList.remove('view-morph-out');
@@ -183,14 +237,12 @@ function switchRealm(target, clickEvent = null) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, 680);
 
-  // Phase 3: Zoom-through reveal into the new view
   setTimeout(() => {
     els.modeCurtain.classList.remove('expanding');
     els.modeCurtain.classList.add('revealing');
     document.body.classList.remove('is-morphing');
   }, 1280);
 
-  // Phase 4: Clean up after reveal finishes
   setTimeout(() => {
     els.modeCurtain.classList.remove('revealing', 'to-ahar', 'to-vyayam');
     incomingView.classList.remove('view-enter');
@@ -200,6 +252,7 @@ function switchRealm(target, clickEvent = null) {
 
 els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
 els.modeAharBtn.addEventListener('click', (e) => switchRealm('ahar', e));
+
 // ==================== VYAYAM (WORKOUT & POSE) ====================
 function speak(text, force = false) {
   if (!els.voiceToggle.checked || !('speechSynthesis' in window)) return;
@@ -289,9 +342,7 @@ function startRestTimer() {
     if (state.restRemaining <= 3 && state.restRemaining > 0) {
       speak(`${state.restRemaining}`, true);
     }
-    if (state.restRemaining <= 0) {
-      finishRest();
-    }
+    if (state.restRemaining <= 0) finishRest();
   }, 1000);
 }
 
@@ -325,18 +376,14 @@ function handlePoseFrame({ angle, isGoodForm, feedback, repIncrement, holdSecond
   els.formBanner.classList.toggle('good', isGoodForm && angle !== null);
   els.formBanner.classList.toggle('warn', !isGoodForm && angle !== null);
 
-  if (!isGoodForm && angle !== null) {
-    speak(feedback, false);
-  }
+  if (!isGoodForm && angle !== null) speak(feedback, false);
 
   const { sets, reps } = getTargets();
 
   if (state.selected.mode === 'hold') {
     const prevSec = Math.floor(state.currentRep);
     state.currentRep = holdSeconds;
-    if (Math.floor(state.currentRep) !== prevSec) {
-      updateHUD();
-    }
+    if (Math.floor(state.currentRep) !== prevSec) updateHUD();
   } else if (repIncrement) {
     state.currentRep += 1;
     updateHUD();
@@ -344,11 +391,8 @@ function handlePoseFrame({ angle, isGoodForm, feedback, repIncrement, holdSecond
   }
 
   if (state.currentRep >= reps) {
-    if (state.currentSet < sets) {
-      startRestTimer();
-    } else {
-      finishWorkout();
-    }
+    if (state.currentSet < sets) startRestTimer();
+    else finishWorkout();
   }
 }
 
@@ -438,17 +482,244 @@ els.stopBtn.addEventListener('click', stopCameraSession);
 els.resetBtn.addEventListener('click', resetSession);
 els.skipRestBtn.addEventListener('click', finishRest);
 els.restartBtn.addEventListener('click', resetSession);
-
-[els.setsInput, els.repsInput].forEach((input) =>
-  input.addEventListener('change', updateHUD)
-);
-
+[els.setsInput, els.repsInput].forEach((input) => input.addEventListener('change', updateHUD));
 els.search.addEventListener('input', (e) => {
   state.search = e.target.value;
   renderCatalog();
 });
 
-// ==================== AHAR (FOOD, MICROS/MACROS & CUSTOM BUILDER) ====================
+// ==================== AHAR AI FOOD CAMERA & 2S 3D HOVER SCANNER ====================
+const foodScanner = new FoodScanner(els.foodWebcam);
+els.geminiKeyInput.value = loadGeminiKey();
+
+els.saveGeminiKeyBtn.addEventListener('click', () => {
+  const key = els.geminiKeyInput.value.trim();
+  try {
+    localStorage.setItem(GEMINI_KEY_STORAGE, key);
+  } catch {
+    // ignore
+  }
+  els.saveGeminiKeyBtn.textContent = key ? 'Saved ✓' : 'Cleared';
+  setTimeout(() => (els.saveGeminiKeyBtn.textContent = 'Save Key'), 1500);
+});
+
+function showScanError(msg) {
+  els.scanErrorMsg.textContent = msg;
+  els.scanErrorMsg.hidden = !msg;
+}
+
+async function openFoodCamera() {
+  showScanError('');
+  els.foodPreviewImg.hidden = true;
+  els.foodIdleOverlay.hidden = true;
+  try {
+    document.body.classList.add('camera-active');
+    await foodScanner.start();
+    els.startFoodCamBtn.hidden = true;
+    els.snapFoodBtn.hidden = false;
+    els.hoverScanBtn.hidden = false;
+    els.stopFoodCamBtn.hidden = false;
+  } catch (err) {
+    document.body.classList.remove('camera-active');
+    els.foodIdleOverlay.hidden = false;
+    showScanError(`Camera error: ${err.message}`);
+  }
+}
+
+function closeFoodCamera() {
+  foodScanner.stop();
+  document.body.classList.remove('camera-active');
+  els.startFoodCamBtn.hidden = false;
+  els.snapFoodBtn.hidden = true;
+  els.hoverScanBtn.hidden = true;
+  els.stopFoodCamBtn.hidden = true;
+  els.hoverHudOverlay.hidden = true;
+  els.foodIdleOverlay.hidden = !els.foodPreviewImg.hidden;
+}
+
+async function runAiFoodAnalysis(base64Frames, isMultiAngle) {
+  showScanError('');
+  els.hoverUpgradeBanner.hidden = true;
+  els.foodAnalyzeOverlay.hidden = false;
+  els.foodAnalyzeText.textContent = isMultiAngle
+    ? 'Triangulating 3D portion depth across 4 hover angles...'
+    : 'Detecting foods & estimating portion calories...';
+
+  try {
+    const apiKey = els.geminiKeyInput.value.trim() || loadGeminiKey();
+    const raw = await analyzeFoodFrames(base64Frames, { apiKey, isMultiAngle });
+    const items = (raw.items || []).map((it, i) => normalizeScannedItem(it, i));
+
+    if (!items.length) {
+      showScanError('No food items were clearly detected. Try better lighting or move slightly closer.');
+      return;
+    }
+
+    state.lastScan = {
+      dishTitle: raw.dishTitle || 'Scanned Meal',
+      portionConfidence: raw.portionConfidence || 'medium',
+      needsHoverScan: Boolean(raw.needsHoverScan),
+      confidenceReason: raw.confidenceReason || '',
+      isMultiAngle,
+      items
+    };
+
+    renderScanResults();
+
+    // Prompt 2s 3D hover scan automatically when single photo depth is uncertain
+    if (!isMultiAngle && (state.lastScan.needsHoverScan || state.lastScan.portionConfidence === 'low')) {
+      els.hoverUpgradeReason.textContent =
+        state.lastScan.confidenceReason ||
+        'Hovering over the dish for 2 seconds captures height and bowl depth for better gram accuracy.';
+      els.hoverUpgradeBanner.hidden = false;
+    }
+  } catch (err) {
+    showScanError(err.message);
+  } finally {
+    els.foodAnalyzeOverlay.hidden = true;
+  }
+}
+
+async function startHover3DScan() {
+  showScanError('');
+  if (!foodScanner.running) {
+    await openFoodCamera();
+    if (!foodScanner.running) return;
+  }
+
+  els.foodPreviewImg.hidden = true;
+  els.hoverUpgradeBanner.hidden = true;
+  els.hoverHudOverlay.hidden = false;
+  els.hoverRingFill.classList.remove('captured');
+  els.hoverRingFill.style.strokeDashoffset = '327';
+  els.hoverRingPct.textContent = '0%';
+  els.hoverHudTitle.textContent = 'Hover smoothly over the food...';
+  els.hoverHudSub.textContent = 'Move slowly from top view to slight side angle.';
+
+  try {
+    const frames = await foodScanner.captureHoverSequence({
+      onProgress: (pct) => {
+        const offset = 327 - (327 * pct) / 100;
+        els.hoverRingFill.style.strokeDashoffset = String(offset.toFixed(1));
+        els.hoverRingPct.textContent = `${pct}%`;
+      }
+    });
+
+    // Clear "Captured!" confirmation before running analysis
+    els.hoverRingFill.classList.add('captured');
+    els.hoverHudTitle.textContent = 'Food details captured!';
+    els.hoverHudSub.textContent = '3D multi-angle data locked — calculating exact portions...';
+
+    await new Promise((r) => setTimeout(r, 450));
+    els.hoverHudOverlay.hidden = true;
+    await runAiFoodAnalysis(frames, true);
+  } catch (err) {
+    els.hoverHudOverlay.hidden = true;
+    showScanError(err.message);
+  }
+}
+
+function renderScanResults() {
+  const scan = state.lastScan;
+  if (!scan || !scan.items.length) {
+    els.scanResultsBox.hidden = true;
+    return;
+  }
+
+  els.scanResultsBox.hidden = false;
+  els.scanDishTitle.textContent = scan.dishTitle;
+  const confLabel = scan.isMultiAngle
+    ? `3D Hover Multi-Angle • ${scan.portionConfidence} confidence`
+    : `Single Photo • ${scan.portionConfidence} confidence`;
+  els.scanConfidenceBadge.textContent = confLabel;
+
+  const totals = sumNutrients(scan.items);
+  renderMacroCards(els.scanTotalMacros, totals);
+  renderMicroCards(els.scanTotalMicros, totals);
+
+  els.scanItemsList.innerHTML = '';
+  scan.items.forEach((entry, idx) => {
+    const scaled = scaleNutrients(entry.food.per100g, entry.grams);
+    const row = document.createElement('div');
+    row.className = 'builder-row';
+    row.innerHTML = `
+      <div>
+        <strong>${entry.food.name}</strong>
+        <div class="muted" style="font-size:0.84rem;">
+          Est: ${entry.estimatedCount} • ${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g
+        </div>
+      </div>
+      <div class="builder-row-controls">
+        <input type="number" min="1" max="5000" value="${entry.grams}" aria-label="Edit grams for ${entry.food.name}" />
+        <span class="muted">g</span>
+        <button type="button" class="btn btn-ghost btn-sm">Remove</button>
+      </div>
+    `;
+
+    row.querySelector('input').addEventListener('change', (e) => {
+      entry.grams = Math.max(1, Number(e.target.value) || 1);
+      renderScanResults();
+    });
+
+    row.querySelector('button').addEventListener('click', () => {
+      scan.items.splice(idx, 1);
+      renderScanResults();
+    });
+
+    els.scanItemsList.appendChild(row);
+  });
+}
+
+els.startFoodCamBtn.addEventListener('click', openFoodCamera);
+els.stopFoodCamBtn.addEventListener('click', closeFoodCamera);
+
+els.snapFoodBtn.addEventListener('click', async () => {
+  if (!foodScanner.running) return;
+  const b64 = foodScanner.grabFrameBase64(960, 0.84);
+  els.foodPreviewImg.src = `data:image/jpeg;base64,${b64}`;
+  els.foodPreviewImg.hidden = false;
+  await runAiFoodAnalysis([b64], false);
+});
+
+els.hoverScanBtn.addEventListener('click', startHover3DScan);
+els.triggerUpgradeHoverBtn.addEventListener('click', startHover3DScan);
+
+els.uploadFoodInput.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    if (foodScanner.running) closeFoodCamera();
+    const b64 = await fileToBase64(file, 960);
+    els.foodPreviewImg.src = `data:image/jpeg;base64,${b64}`;
+    els.foodPreviewImg.hidden = false;
+    els.foodIdleOverlay.hidden = true;
+    await runAiFoodAnalysis([b64], false);
+  } catch (err) {
+    showScanError(err.message);
+  } finally {
+    els.uploadFoodInput.value = '';
+  }
+});
+
+els.sendScanToBuilderBtn.addEventListener('click', () => {
+  if (!state.lastScan?.items?.length) return;
+  for (const item of state.lastScan.items) {
+    state.builderItems.push({ food: item.food, grams: item.grams });
+  }
+  if (!els.customFoodNameInput.value.trim()) {
+    els.customFoodNameInput.value = state.lastScan.dishTitle;
+  }
+  renderBuilder();
+  document.getElementById('mealBuilderSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+els.saveScanAsFoodBtn.addEventListener('click', () => {
+  if (!state.lastScan?.items?.length) return;
+  saveItemsAsCustomFood(state.lastScan.items, state.lastScan.dishTitle);
+  document.getElementById('savedFoodsGrid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+// ==================== AHAR INGREDIENT EXPLORER (GRAMS + COUNT/SIZE) ====================
 const FOOD_CATEGORIES = [
   'All',
   'Indian Staples',
@@ -507,6 +778,7 @@ function renderFoodResults() {
 
   for (const food of filtered) {
     const p = food.per100g;
+    const portion = getPortionConfig(food);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `food-item-btn ${state.selectedFood?.id === food.id ? 'selected' : ''}`;
@@ -517,16 +789,27 @@ function renderFoodResults() {
       </div>
       <strong>${food.name}</strong>
       <div class="food-item-macros">
-        P: ${p.protein.toFixed(1)}g • C: ${p.carbs.toFixed(1)}g • F: ${p.fat.toFixed(1)}g • Fiber: ${p.fiber.toFixed(1)}g
+        P: ${p.protein.toFixed(1)}g • C: ${p.carbs.toFixed(1)}g • F: ${p.fat.toFixed(1)}g • 1 med ${portion.unit} ≈ ${portion.sizes.Medium}g
       </div>
     `;
     btn.addEventListener('click', () => {
       state.selectedFood = food;
+      if (state.unitMode === 'count') {
+        state.selectedCount = 1;
+        state.selectedSize = 'Medium';
+        syncGramsFromCount();
+      }
       renderFoodResults();
       renderFoodInspector();
     });
     els.foodResultsList.appendChild(btn);
   }
+}
+
+function syncGramsFromCount() {
+  const portion = getPortionConfig(state.selectedFood);
+  const unitG = portion.sizes[state.selectedSize] || portion.sizes.Medium || 100;
+  state.selectedGrams = Math.max(1, Math.round(state.selectedCount * unitG));
 }
 
 function renderMacroCards(container, nutrients) {
@@ -572,19 +855,89 @@ function renderFoodInspector() {
   const food = state.selectedFood;
   if (!food) return;
 
+  const portion = getPortionConfig(food);
+  const isCount = state.unitMode === 'count';
+
   els.inspSourceBadge.textContent = `${food.source} • ${food.category}`;
   els.inspName.textContent = food.name;
   els.inspLocal.textContent = food.localName || '';
-  els.inspGramsInput.value = state.selectedGrams;
 
-  els.quickGramsRow.querySelectorAll('.gram-chip').forEach((chip) => {
-    chip.classList.toggle('active', Number(chip.dataset.g) === state.selectedGrams);
-  });
+  els.unitGramsBtn.classList.toggle('active', !isCount);
+  els.unitCountBtn.classList.toggle('active', isCount);
+  els.gramsPanel.hidden = isCount;
+  els.countPanel.hidden = !isCount;
+
+  if (isCount) {
+    syncGramsFromCount();
+    els.inspUnitLabel.textContent = `Count (${portion.plural})`;
+    els.inspCountInput.value = state.selectedCount;
+
+    els.sizeChipsRow.querySelectorAll('.gram-chip').forEach((chip) => {
+      const sz = chip.dataset.size;
+      const g = portion.sizes[sz];
+      chip.textContent = `${sz} (${g}g)`;
+      chip.classList.toggle('active', sz === state.selectedSize);
+    });
+
+    const unitWord = state.selectedCount === 1 ? portion.unit : portion.plural;
+    els.portionEquivText.textContent = `${state.selectedCount} × ${state.selectedSize} ${unitWord} = ${state.selectedGrams}g`;
+  } else {
+    els.inspGramsInput.value = state.selectedGrams;
+    els.quickGramsRow.querySelectorAll('.gram-chip').forEach((chip) => {
+      chip.classList.toggle('active', Number(chip.dataset.g) === state.selectedGrams);
+    });
+  }
 
   const scaled = scaleNutrients(food.per100g, state.selectedGrams);
   renderMacroCards(els.inspMacroGrid, scaled);
   renderMicroCards(els.inspMicroGrid, scaled);
 }
+
+// Unit Mode Listeners
+els.unitGramsBtn.addEventListener('click', () => {
+  state.unitMode = 'grams';
+  renderFoodInspector();
+});
+
+els.unitCountBtn.addEventListener('click', () => {
+  state.unitMode = 'count';
+  syncGramsFromCount();
+  renderFoodInspector();
+});
+
+els.inspGramsInput.addEventListener('input', (e) => {
+  state.selectedGrams = Math.max(1, Number(e.target.value) || 100);
+  renderFoodInspector();
+});
+
+els.quickGramsRow.addEventListener('click', (e) => {
+  const chip = e.target.closest('.gram-chip');
+  if (!chip) return;
+  state.selectedGrams = Number(chip.dataset.g);
+  renderFoodInspector();
+});
+
+els.inspCountInput.addEventListener('input', (e) => {
+  state.selectedCount = Math.max(0.25, Number(e.target.value) || 1);
+  renderFoodInspector();
+});
+
+els.countDecBtn.addEventListener('click', () => {
+  state.selectedCount = Math.max(0.5, Number((state.selectedCount - 0.5).toFixed(2)));
+  renderFoodInspector();
+});
+
+els.countIncBtn.addEventListener('click', () => {
+  state.selectedCount = Math.min(50, Number((state.selectedCount + 0.5).toFixed(2)));
+  renderFoodInspector();
+});
+
+els.sizeChipsRow.addEventListener('click', (e) => {
+  const chip = e.target.closest('.gram-chip');
+  if (!chip) return;
+  state.selectedSize = chip.dataset.size;
+  renderFoodInspector();
+});
 
 // Debounced live search across USDA Global + Open Food Facts
 let searchDebounceId = null;
@@ -622,19 +975,7 @@ els.foodSearchInput.addEventListener('input', (e) => {
   }, 360);
 });
 
-els.inspGramsInput.addEventListener('input', (e) => {
-  state.selectedGrams = Math.max(1, Number(e.target.value) || 100);
-  renderFoodInspector();
-});
-
-els.quickGramsRow.addEventListener('click', (e) => {
-  const chip = e.target.closest('.gram-chip');
-  if (!chip) return;
-  state.selectedGrams = Number(chip.dataset.g);
-  renderFoodInspector();
-});
-
-// Multi-Ingredient Custom Food Builder
+// ==================== MULTI-INGREDIENT CUSTOM FOOD BUILDER ====================
 els.addToBuilderBtn.addEventListener('click', () => {
   if (!state.selectedFood) return;
   const existing = state.builderItems.find((i) => i.food.id === state.selectedFood.id);
@@ -658,7 +999,7 @@ els.clearBuilderBtn.addEventListener('click', () => {
 
 function renderBuilder() {
   if (!state.builderItems.length) {
-    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick any ingredient above and click <strong>+ Add to Custom Food Builder</strong>.</p>`;
+    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick any ingredient above (by grams or count) and click <strong>+ Add to Custom Food Builder</strong>.</p>`;
     els.builderTotalsPanel.hidden = true;
     return;
   }
@@ -682,8 +1023,7 @@ function renderBuilder() {
       </div>
     `;
 
-    const qtyInput = row.querySelector('input');
-    qtyInput.addEventListener('change', (e) => {
+    row.querySelector('input').addEventListener('change', (e) => {
       entry.grams = Math.max(1, Number(e.target.value) || 1);
       renderBuilder();
     });
@@ -705,25 +1045,18 @@ function renderBuilder() {
   renderMicroCards(els.builderMicroGrid, totals);
 }
 
-els.saveCustomFoodBtn.addEventListener('click', () => {
-  if (!state.builderItems.length) {
-    alert('Add at least one ingredient before saving.');
-    return;
-  }
+function saveItemsAsCustomFood(items, customName) {
   const dishName =
-    els.customFoodNameInput.value.trim() ||
-    `Custom Akhada Meal (${state.builderItems.length} items)`;
+    (customName || '').trim() || `Custom Akhada Meal (${items.length} items)`;
+  const totalGrams = items.reduce((acc, i) => acc + i.grams, 0);
+  const batchTotals = sumNutrients(items);
 
-  const totalGrams = state.builderItems.reduce((acc, i) => acc + i.grams, 0);
-  const batchTotals = sumNutrients(state.builderItems);
-
-  // Normalize saved dish to per-100g so it works seamlessly with the gram scaler
   const per100g = {};
   for (const key of Object.keys(DAILY_VALUES)) {
     per100g[key] = totalGrams > 0 ? (batchTotals[key] / totalGrams) * 100 : 0;
   }
 
-  const ingredientSummary = state.builderItems
+  const ingredientSummary = items
     .map((i) => `${i.grams}g ${i.food.name.split('(')[0].trim()}`)
     .join(' + ');
 
@@ -740,20 +1073,28 @@ els.saveCustomFoodBtn.addEventListener('click', () => {
 
   state.savedFoods.unshift(savedEntry);
   persistSavedFoods();
-  els.customFoodNameInput.value = '';
   renderSavedFoods();
   renderFoodResults();
 
-  // Select newly saved food in the inspector at its full batch weight
   state.selectedFood = savedEntry;
+  state.unitMode = 'grams';
   state.selectedGrams = savedEntry.defaultBatchGrams;
   renderFoodInspector();
+}
+
+els.saveCustomFoodBtn.addEventListener('click', () => {
+  if (!state.builderItems.length) {
+    alert('Add at least one ingredient before saving.');
+    return;
+  }
+  saveItemsAsCustomFood(state.builderItems, els.customFoodNameInput.value);
+  els.customFoodNameInput.value = '';
 });
 
 function renderSavedFoods() {
   els.savedFoodsGrid.innerHTML = '';
   if (!state.savedFoods.length) {
-    els.savedFoodsGrid.innerHTML = `<p class="muted">No saved custom foods yet. Combine ingredients above and click <strong>Save as Food</strong>.</p>`;
+    els.savedFoodsGrid.innerHTML = `<p class="muted">No saved custom foods yet. Combine ingredients above or scan a plate to save it here.</p>`;
     return;
   }
 
@@ -778,6 +1119,7 @@ function renderSavedFoods() {
 
     card.querySelector('.inspect-saved-btn').addEventListener('click', () => {
       state.selectedFood = food;
+      state.unitMode = 'grams';
       state.selectedGrams = batchG;
       renderFoodInspector();
       document.getElementById('aharSearchSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
