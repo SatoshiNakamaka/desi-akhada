@@ -3,22 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Desi Akhada — Live AI Posture Coach</title>
+  <title>Desi Akhada — Vyayam &amp; Ahar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body>
+<body data-mode="vyayam">
+  <!-- Mode Switch Transition Curtain (Gym <-> Food animation) -->
+  <div class="mode-curtain" id="modeCurtain" aria-hidden="true">
+    <div class="curtain-badge">
+      <span class="curtain-icon" id="curtainIcon">🏋️</span>
+      <span class="curtain-label" id="curtainLabel">Vyayam</span>
+    </div>
+  </div>
+
   <!-- Interactive Desi Akhada SVG Background (auto-pauses when camera is active) -->
   <div class="akhada-bg" id="akhadaBg" aria-hidden="true">
-    <!-- Subtle Traditional Arch Pattern -->
     <svg class="bg-arch" viewBox="0 0 800 400" fill="none">
       <path d="M40 400 V190 C40 90 200 70 400 20 C600 70 760 90 760 190 V400" stroke="currentColor" stroke-width="2" />
       <path d="M90 400 V210 C90 125 225 105 400 62 C575 105 710 125 710 210 V400" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 8" />
     </svg>
 
-    <!-- Stylized Gada (Mace) Vector -->
     <svg class="bg-element bg-gada" viewBox="0 0 180 420" fill="none">
       <rect x="82" y="18" width="16" height="240" rx="8" fill="currentColor" />
       <rect x="74" y="14" width="32" height="14" rx="7" fill="currentColor" />
@@ -26,7 +32,6 @@
       <path d="M42 292 Q90 318 138 292 M34 320 Q90 346 146 320 M46 348 Q90 370 134 348" stroke="#FAF6EE" stroke-width="4" stroke-linecap="round" opacity="0.55" />
     </svg>
 
-    <!-- Stylized Mugdar (Indian Club) Pair -->
     <svg class="bg-element bg-mugdar" viewBox="0 0 220 360" fill="none">
       <g transform="rotate(-14 75 180)">
         <circle cx="75" cy="40" r="14" fill="currentColor" />
@@ -40,7 +45,6 @@
       </g>
     </svg>
 
-    <!-- Floating Mitti & Haldi Dust Motes -->
     <span class="mote m1"></span>
     <span class="mote m2"></span>
     <span class="mote m3"></span>
@@ -51,20 +55,43 @@
   <!-- Top Navigation -->
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="#top" class="brand">
+      <a href="#top" class="brand" id="brandHome">
         <span class="brand-mark"></span>
         <span>Desi <strong>Akhada</strong></span>
       </a>
-      <nav class="nav-links">
+
+      <!-- Gym <-> Food Morph Switcher -->
+      <div class="realm-switch" role="tablist" aria-label="Switch between Workout and Food">
+        <span class="realm-thumb" id="realmThumb"></span>
+        <button type="button" class="realm-btn active" id="modeVyayamBtn" data-target="vyayam" role="tab" aria-selected="true">
+          <svg class="realm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
+          </svg>
+          <span>Vyayam</span>
+        </button>
+        <button type="button" class="realm-btn" id="modeAharBtn" data-target="ahar" role="tab" aria-selected="false">
+          <svg class="realm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 11h18a9 9 0 0 1-18 0Z" />
+            <path d="M8 20h8M12 11V6c0-1.7 1.3-3 3-3" />
+          </svg>
+          <span>Ahar (Food)</span>
+        </button>
+      </div>
+
+      <nav class="nav-links" id="vyayamNav">
         <a href="#catalog">Exercises</a>
         <a href="#studio">Live Tracker</a>
+      </nav>
+      <nav class="nav-links" id="aharNav" hidden>
+        <a href="#aharSearchSection">Ingredients</a>
+        <a href="#mealBuilderSection">Meal Builder</a>
       </nav>
     </div>
   </header>
 
-  <main id="top">
-    <!-- Hero -->
-    <section class="hero container">
+  <!-- ==================== VIEW 1: VYAYAM (WORKOUT) ==================== -->
+  <main id="vyayamView" class="realm-view active-view">
+    <section id="top" class="hero container">
       <div class="pill">On-Device AI Posture Coach</div>
       <h1>Modern Strength.<br /><span class="accent-text">Desi Akhada Discipline.</span></h1>
       <p class="hero-sub">
@@ -76,7 +103,6 @@
       </div>
     </section>
 
-    <!-- Exercise Library -->
     <section id="catalog" class="section container">
       <div class="section-head">
         <div>
@@ -90,7 +116,6 @@
       <div id="exerciseGrid" class="exercise-grid"></div>
     </section>
 
-    <!-- Workout Studio + Camera Overlay -->
     <section id="studio" class="section container">
       <div class="studio-card">
         <div class="studio-header">
@@ -106,7 +131,6 @@
           </label>
         </div>
 
-        <!-- Sets, Reps, Rest Setup -->
         <div class="controls-grid">
           <div class="control-box">
             <label for="setsInput">Sets</label>
@@ -127,7 +151,6 @@
           </div>
         </div>
 
-        <!-- Live Stats Strip -->
         <div class="hud-strip">
           <div class="hud-tile">
             <span class="hud-label">Set</span>
@@ -147,7 +170,6 @@
           </div>
         </div>
 
-        <!-- Camera + Posture Overlay Canvas -->
         <div class="camera-stage" id="cameraStage">
           <video id="webcam" autoplay playsinline muted></video>
           <canvas id="overlay"></canvas>
@@ -188,8 +210,121 @@
     </section>
   </main>
 
+  <!-- ==================== VIEW 2: AHAR (FOOD & NUTRITION) ==================== -->
+  <main id="aharView" class="realm-view" hidden>
+    <section class="hero container">
+      <div class="pill">Indian &amp; Global Nutrition Database</div>
+      <h1>Ahar.<br /><span class="accent-text">Fuel the Akhada Body.</span></h1>
+      <p class="hero-sub">
+        Search Indian staples and global foods for complete macro and micronutrient profiles, or combine multiple ingredients into saved custom meals.
+      </p>
+    </section>
+
+    <!-- Ingredient Search + Full Micro/Macro Profile -->
+    <section id="aharSearchSection" class="section container">
+      <div class="section-head">
+        <div>
+          <h2>Ingredient Explorer</h2>
+          <p class="muted" id="aharSearchStatus">Showing Indian (IFCT) &amp; Global staples — type to search live worldwide databases.</p>
+        </div>
+        <input id="foodSearchInput" type="search" class="search-input" placeholder="Search paneer, ragi, oats, avocado, chicken..." aria-label="Search ingredients" />
+      </div>
+
+      <div id="foodFilterRow" class="filter-row"></div>
+
+      <div class="ahar-workspace">
+        <!-- Left: Search Results List -->
+        <div class="food-results-panel">
+          <div id="foodResultsList" class="food-results-list"></div>
+        </div>
+
+        <!-- Right: Selected Food Macro & Micronutrient Profile -->
+        <div class="food-inspector-card" id="foodInspector">
+          <div class="inspector-top">
+            <div>
+              <span class="angle-badge" id="inspSourceBadge">IFCT India</span>
+              <h3 id="inspName">Paneer (Cottage Cheese, Fresh)</h3>
+              <p class="akhada-sub" id="inspLocal">Chhena / Paneer</p>
+            </div>
+            <div class="grams-box">
+              <label for="inspGramsInput">Serving (g)</label>
+              <input type="number" id="inspGramsInput" min="1" max="5000" value="100" />
+            </div>
+          </div>
+
+          <div class="quick-grams" id="quickGramsRow">
+            <button type="button" class="gram-chip" data-g="50">50g</button>
+            <button type="button" class="gram-chip active" data-g="100">100g</button>
+            <button type="button" class="gram-chip" data-g="150">150g</button>
+            <button type="button" class="gram-chip" data-g="200">200g</button>
+            <button type="button" class="gram-chip" data-g="250">250g</button>
+          </div>
+
+          <!-- Macros Grid -->
+          <div class="macro-grid" id="inspMacroGrid"></div>
+
+          <!-- Add to Custom Food Builder Action -->
+          <div class="inspector-actions">
+            <button type="button" id="addToBuilderBtn" class="btn btn-primary">+ Add to Custom Food Builder</button>
+          </div>
+
+          <!-- Complete Micronutrients -->
+          <div class="micro-section">
+            <h4>Complete Micronutrient Profile <small class="muted">(% Daily Value)</small></h4>
+            <div class="micro-grid" id="inspMicroGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-Ingredient Custom Food Builder + Saved Custom Foods -->
+    <section id="mealBuilderSection" class="section container">
+      <div class="studio-card">
+        <div class="studio-header">
+          <div>
+            <span class="angle-badge">Custom Dish / Meal Composer</span>
+            <h2>Combine Ingredients &amp; Save as Food</h2>
+            <p class="cue-text">Add multiple ingredients above, adjust their gram weights, and save the combined dish with its full macro &amp; micronutrient profile.</p>
+          </div>
+          <button type="button" id="clearBuilderBtn" class="btn btn-ghost">Clear Ingredients</button>
+        </div>
+
+        <div class="builder-save-bar">
+          <input type="text" id="customFoodNameInput" class="search-input builder-name-input" placeholder="Name your dish (e.g., Akhada Post-Workout Bowl)" />
+          <button type="button" id="saveCustomFoodBtn" class="btn btn-primary">Save as Food</button>
+        </div>
+
+        <div id="builderItemsList" class="builder-items-list"></div>
+
+        <!-- Combined Meal Totals -->
+        <div class="builder-totals" id="builderTotalsPanel" hidden>
+          <div class="builder-totals-head">
+            <h3>Combined Nutrition Totals</h3>
+            <span class="pill" id="builderTotalWeight">0g total</span>
+          </div>
+          <div class="macro-grid" id="builderMacroGrid"></div>
+          <div class="micro-section">
+            <h4>Combined Micronutrients</h4>
+            <div class="micro-grid" id="builderMicroGrid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Custom Foods Shelf -->
+      <div class="saved-foods-wrap">
+        <div class="section-head">
+          <div>
+            <h2>Saved Custom Foods</h2>
+            <p class="muted">Your saved multi-ingredient dishes—click any card to inspect full micros/macros or load into the builder.</p>
+          </div>
+        </div>
+        <div id="savedFoodsGrid" class="exercise-grid"></div>
+      </div>
+    </section>
+  </main>
+
   <footer class="footer container">
-    <p>Desi Akhada • Runs 100% client-side with MediaPipe Pose Landmarker</p>
+    <p>Desi Akhada • Vyayam AI Pose Coach &amp; Ahar Nutrition Lab</p>
   </footer>
 
   <script type="module" src="./js/app.js"></script>
