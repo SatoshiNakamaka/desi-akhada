@@ -1265,3 +1265,300 @@ body[data-mode="ahar"] .realm-thumb {
     flex: 1;
   }
 }
+/* ==================== COUNT/SIZE SELECTOR & AI FOOD SCANNER ==================== */
+.realm-view.view-enter > section:nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.btn-haldi {
+  background: linear-gradient(135deg, #e5a924, #d97706);
+  color: #1b1613;
+  box-shadow: 0 8px 20px rgba(229, 169, 36, 0.28);
+}
+
+.btn-haldi:hover {
+  filter: brightness(0.96);
+}
+
+/* Unit Mode Toggle (Grams vs Count & Size) */
+.unit-mode-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  gap: 4px;
+}
+
+.unit-mode-btn {
+  padding: 7px 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.unit-mode-btn.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.portion-panel {
+  margin: 14px 0 18px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.portion-panel[hidden] {
+  display: none;
+}
+
+.grams-inline-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.grams-inline-row .quick-grams {
+  margin: 0;
+}
+
+.count-size-grid {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.count-stepper label,
+.size-selector label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.stepper-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-btn {
+  width: 36px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.step-btn:hover {
+  border-color: var(--mitti);
+  color: var(--mitti);
+}
+
+.stepper-controls input {
+  width: 74px;
+  padding: 8px 10px;
+  text-align: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.size-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.portion-equiv {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--mitti);
+}
+
+/* AI Food Scanner UI */
+.api-key-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.api-key-info strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.api-key-info a {
+  color: var(--mitti);
+  font-weight: 600;
+}
+
+.api-key-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 240px;
+}
+
+.api-key-input {
+  width: min(260px, 100%);
+  padding: 8px 12px;
+  font-size: 0.86rem;
+}
+
+.scanner-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.upload-food-label {
+  cursor: pointer;
+}
+
+.food-camera-stage {
+  max-width: 760px;
+}
+
+#foodWebcam,
+#foodPreviewImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#foodPreviewImg[hidden] {
+  display: none;
+}
+
+/* 3D Hover Circular Progress HUD */
+.hover-hud-overlay {
+  background: rgba(20, 17, 15, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.hover-ring-box {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+}
+
+.hover-ring-svg {
+  width: 112px;
+  height: 112px;
+  transform: rotate(-90deg);
+}
+
+.hover-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 8;
+}
+
+.hover-ring-fill {
+  fill: none;
+  stroke: var(--haldi);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 327;
+  stroke-dashoffset: 327;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.25s ease;
+}
+
+.hover-ring-fill.captured {
+  stroke: #22c55e;
+}
+
+.hover-ring-pct {
+  position: absolute;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.hover-hud-overlay h3 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.hover-hud-overlay p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.hover-upgrade-banner {
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--haldi-soft);
+  border: 1.5px solid var(--haldi);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.hover-upgrade-banner[hidden],
+.scan-results-box[hidden],
+.scan-error-msg[hidden] {
+  display: none;
+}
+
+.scan-error-msg {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.scan-results-box {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--border);
+}
+
+.scan-result-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
