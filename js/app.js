@@ -16,6 +16,7 @@ import {
   analyzeFoodFrames
 } from './food-scanner.js';
 import { initSidebar } from './sidebar.js';
+import { initLogs } from './logs.js';
 
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
 const GEMINI_KEY_STORAGE = 'desi_akhada_gemini_key_v1';
