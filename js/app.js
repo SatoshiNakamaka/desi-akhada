@@ -1168,3 +1168,4 @@ renderFoodResults();
 renderFoodInspector();
 renderBuilder();
 renderSavedFoods();
+initSidebar({ onSwitchRealm: (target) => switchRealm(target) });
