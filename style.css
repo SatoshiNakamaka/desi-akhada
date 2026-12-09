@@ -2930,10 +2930,9 @@ body.summary-open {
     grid-template-columns: 1fr;
   }
 }
-/* ==================== DEVANAGARI DISPLAY TYPOGRAPHY & DESI ORANGE HUE ==================== */
+/* ==================== SAMARKAN ACCENT TYPOGRAPHY & DESI ORANGE HUE ==================== */
 :root {
-  --font-display: 'Yatra One', Georgia, serif;
-  --font-sub: 'Gotu', 'Outfit', sans-serif;
+  --font-desi: 'Samarkan', 'Outfit', sans-serif;
   --font-ui: 'Outfit', system-ui, -apple-system, sans-serif;
 
   /* Desi Bhagwa / Kesariya Orange & Marigold Palette */
@@ -2950,7 +2949,7 @@ body.summary-open {
   --shadow: 0 18px 42px rgba(154, 52, 18, 0.09);
 }
 
-/* Warm Saffron-Orange Atmospheric Canvas */
+/* Warm Saffron-Orange Canvas + Clean Original Outfit Font Everywhere Else */
 body {
   font-family: var(--font-ui);
   background:
@@ -2976,27 +2975,19 @@ body {
   background: radial-gradient(circle at 50% 42%, #fffaf2 0%, #ffedd5 56%, #fed7aa 100%);
 }
 
-/* Main Headlines & High-Impact Display Text -> Yatra One (Devanagari Brush Latin) */
-/* font-weight stays 400 to prevent browser faux-bold distortion */
+/* Samarkan (Top-Line Devanagari-Style English) — ONLY on High-Impact Landmarks */
 .brand,
 .hero h1,
 .section-head h2,
-.studio-header h2,
 .curtain-label,
-.countdown,
-.complete-mode h3,
-.cal-header h3,
-.sum-date-nav h3,
-.sum-pane-head h4,
-.sb-name,
-.builder-totals-head h3 {
-  font-family: var(--font-display);
+.complete-mode h3 {
+  font-family: var(--font-desi);
   font-weight: 400;
-  letter-spacing: 0.015em;
+  letter-spacing: 0;
 }
 
 .brand {
-  font-size: 1.38rem;
+  font-size: 1.55rem;
 }
 
 .brand strong {
@@ -3005,18 +2996,15 @@ body {
 }
 
 .hero h1 {
-  line-height: 1.16;
-  letter-spacing: 0.01em;
+  font-size: clamp(2.4rem, 5.4vw, 4rem);
+  line-height: 1.15;
 }
 
-.accent-text,
-.curtain-label {
-  background: linear-gradient(95deg, #c2410c 0%, #ea580c 42%, #f97316 74%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.section-head h2 {
+  font-size: clamp(1.85rem, 3.2vw, 2.25rem);
+  line-height: 1.15;
 }
 
-/* Subtle Shirorekha-inspired Desi Orange underline under major section headings */
 .section-head h2::after {
   content: '';
   display: block;
@@ -3028,35 +3016,23 @@ body {
 }
 
 .curtain-label {
-  font-size: 1.78rem;
+  font-size: 2.1rem;
+  line-height: 1.2;
 }
 
-/* Subtitles, Akhada Names, Card Titles & Callouts -> Gotu (Devanagari Calligraphic Latin) */
-.hero-sub,
-.ex-card h3,
-.ex-akhada,
-.akhada-sub,
-.inspector-top h3,
-.pill,
-.angle-badge,
-.realm-btn,
-.sb-nav-copy strong,
-.morph-kicker,
-.sum-pane-kicker,
-.log-akhada-chip {
-  font-family: var(--font-sub);
-  font-weight: 400;
+.complete-mode h3 {
+  font-size: 2.3rem;
+  margin: 10px 0 6px;
 }
 
-.hero-sub {
-  font-size: 1.04rem;
-  line-height: 1.62;
+.accent-text,
+.curtain-label {
+  background: linear-gradient(95deg, #c2410c 0%, #ea580c 42%, #f97316 74%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.ex-card h3 {
-  font-size: 1.15rem;
-}
-
+/* Vibrant Desi Orange Theme Accents (with Clean Outfit Font Preserved) */
 .ex-akhada,
 .akhada-sub,
 .log-akhada-chip {
@@ -3074,7 +3050,6 @@ body {
   color: #c2410c;
 }
 
-/* Vibrant Desi Orange Interactive Accents */
 .realm-thumb {
   background: linear-gradient(135deg, #c2410c, #ea580c 55%, #f97316);
   box-shadow: 0 6px 18px rgba(234, 88, 12, 0.34);
