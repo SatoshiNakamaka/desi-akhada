@@ -1670,3 +1670,213 @@ html[data-theme="dark"] .accent-text {
   .mode-curtain { display: none; }
   .akhada-bg * { animation: none !important; }
 }
+/* ==================== SWASTHYA LOGO & ACCOUNT AUTH UI ==================== */
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28);
+  transition: transform 0.22s var(--ease-bounce);
+}
+
+.brand:hover .brand-logo {
+  transform: scale(1.06) rotate(-4deg);
+}
+
+.auth-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, transform 0.18s var(--ease-bounce), background-color 0.18s ease;
+}
+
+.auth-pill-btn:hover {
+  border-color: var(--mitti);
+  transform: translateY(-1px);
+}
+
+.auth-pill-btn.is-signed-in {
+  background: var(--surface-soft);
+  border-color: var(--border-strong);
+}
+
+.auth-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.auth-dot.state-synced  { background: var(--green); opacity: 1; }
+.auth-dot.state-syncing { background: var(--haldi); opacity: 1; }
+.auth-dot.state-error   { background: var(--red); opacity: 1; }
+
+.focus-sheet.sheet-auth {
+  width: min(460px, 100%);
+}
+
+.auth-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-head-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
+}
+
+.auth-offline-note {
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--haldi-soft);
+  border: 1px solid var(--haldi);
+  color: var(--haldi-ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.auth-offline-note[hidden] { display: none; }
+.auth-offline-note code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+}
+
+.auth-tabs {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 16px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form[hidden] { display: none; }
+
+.auth-form label span {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.auth-form input {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.auth-form input:focus {
+  border-color: var(--mitti);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+}
+
+.auth-import-hint {
+  font-size: 0.78rem;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-guest-row {
+  text-align: center;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.auth-account-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+}
+
+.auth-account-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+
+.auth-account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-account-meta strong {
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.auth-account-meta small {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.auth-sync-badge {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.auth-account-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 680px) {
+  .brand-logo { width: 30px; height: 30px; }
+  .auth-pill-btn { padding: 6px 11px; font-size: 0.78rem; }
+}
