@@ -401,7 +401,14 @@ async function handleScanFood(request, env) {
   let lastError = 'AI food analysis failed.';
 
   for (const model of VISION_MODELS) {
-    const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent`;
+    const endpoint = [
+      'https:',
+      '',
+      'generativelanguage' + '.googleapis.com',
+      'v1beta',
+      'models',
+      `${model}:generateContent`
+    ].join('/');
     let res;
     try {
       res = await fetch(endpoint, {
