@@ -1,4 +1,4 @@
-// Swasthya Cloudflare Worker Backend (Auth + Cloud Sync + Static Asset Fallback)
+// Swasthya Cloudflare Worker Backend (Auth + Cloud Sync + AI Food Scanner Proxy)
 
 import {
   SESSION_COOKIE_NAME,
@@ -14,6 +14,13 @@ import {
 } from './auth.js';
 
 const MAX_SYNC_BYTES = 2 * 1024 * 1024; // 2 MB limit per user snapshot
+const MAX_SCAN_FRAMES = 4;
+const MAX_SCAN_BYTES = 6 * 1024 * 1024; // 6 MB max image payload
+const VISION_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite'
+];
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
@@ -65,7 +72,6 @@ async function getAuthenticatedUser(request, env) {
 
   if (!row) return null;
 
-  // Delete expired sessions automatically
   if (Number(row.expires_at) <= Date.now()) {
     await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?')
       .bind(tokenHash)
@@ -83,8 +89,13 @@ async function getAuthenticatedUser(request, env) {
 async function handleHealth(env) {
   try {
     await env.DB.prepare('SELECT 1').first();
-    return jsonResponse({ ok: true, service: 'swasthya-api', db: 'connected' });
-  } catch (err) {
+    return jsonResponse({
+      ok: true,
+      service: 'swasthya-api',
+      db: 'connected',
+      aiScanner: Boolean(env.GEMINI_API_KEY)
+    });
+  } catch {
     return jsonResponse(
       { ok: false, error: 'Database not initialized. Run schema.sql on D1 first.' },
       500
@@ -138,7 +149,6 @@ async function handleRegister(request, env) {
     throw err;
   }
 
-  // If the browser passed existing localStorage data during signup, save it immediately
   if (body.initialData && typeof body.initialData === 'object') {
     const serialized = JSON.stringify(body.initialData);
     if (serialized.length <= MAX_SYNC_BYTES) {
@@ -265,6 +275,145 @@ async function handlePutSync(request, env) {
   return jsonResponse({ ok: true, updatedAt: now });
 }
 
+// ==================== AI FOOD SCANNER PROXY (/api/scan-food) ====================
+function buildNutritionPrompt(isMultiAngle) {
+  const angleNote = isMultiAngle
+    ? 'You are given 4 multi-angle frames captured during a 2-second 3D hover sweep over the dish. Use parallax, bowl/plate depth, pile height, and utensil scale across frames to estimate realistic gram weights.'
+    : 'You are given a single photo of food. Estimate realistic gram weights using visible plate/bowl/hand scale. If flat angle, occlusion, or deep bowls make portion weight uncertain, set portionConfidence to "low" and needsHoverScan to true.';
+
+  return `${angleNote}
+Identify every distinct Indian or global food item visible. Be realistic about Indian household portions (e.g., 1 medium roti ~35-40g, 1 jowar roti ~65g, 1 katori dal ~150g, 1 plate rice ~200g) and account for typical cooking oil/ghee if visibly present.
+
+Return STRICT JSON matching this exact schema (all nutrient numbers for the estimated portion, NOT per 100g):
+{
+  "dishTitle": "Short meal title",
+  "portionConfidence": "high" | "medium" | "low",
+  "needsHoverScan": boolean,
+  "confidenceReason": "One short sentence explaining portion estimate or why a 3D hover helps",
+  "items": [
+    {
+      "name": "Food item name",
+      "estimatedCount": "e.g. 2 medium rotis or 1 katori",
+      "grams": number,
+      "kcal": number,
+      "protein": number,
+      "carbs": number,
+      "fat": number,
+      "fiber": number,
+      "sugar": number,
+      "calcium": number,
+      "iron": number,
+      "magnesium": number,
+      "phosphorus": number,
+      "potassium": number,
+      "sodium": number,
+      "zinc": number,
+      "vitA": number,
+      "vitC": number,
+      "vitD": number,
+      "vitB12": number,
+      "folate": number
+    }
+  ]
+}
+Units: grams/protein/carbs/fat/fiber/sugar in g; calcium/iron/magnesium/phosphorus/potassium/sodium/zinc/vitC in mg; vitA/vitD/vitB12/folate in mcg. If no food is visible, return an empty items array.`;
+}
+
+function parseJsonResponse(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
+
+async function handleScanFood(request, env) {
+  const user = await getAuthenticatedUser(request, env);
+  if (!user) {
+    return jsonResponse({ error: 'Sign in to your Swasthya account to use AI Plate Scanning.' }, 401);
+  }
+
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return jsonResponse(
+      { error: 'AI scanner is not configured on the server yet (missing GEMINI_API_KEY secret).' },
+      503
+    );
+  }
+
+  const body = await readJson(request);
+  const frames = Array.isArray(body?.frames) ? body.frames : [];
+  const isMultiAngle = Boolean(body?.isMultiAngle);
+
+  if (!frames.length || frames.length > MAX_SCAN_FRAMES) {
+    return jsonResponse({ error: 'Provide between 1 and 4 food images.' }, 400);
+  }
+
+  let totalBytes = 0;
+  for (const frame of frames) {
+    if (typeof frame !== 'string' || !frame.length) {
+      return jsonResponse({ error: 'Invalid image frame.' }, 400);
+    }
+    totalBytes += frame.length;
+  }
+  if (totalBytes > MAX_SCAN_BYTES) {
+    return jsonResponse({ error: 'Uploaded images are too large.' }, 413);
+  }
+
+  const parts = [
+    { text: buildNutritionPrompt(isMultiAngle) },
+    ...frames.map((b64) => ({
+      inline_data: { mime_type: 'image/jpeg', data: b64 }
+    }))
+  ];
+
+  const payload = {
+    contents: [{ parts }],
+    generationConfig: {
+      responseMimeType: 'application/json'
+    }
+  };
+
+  let lastError = 'AI food analysis failed.';
+
+  for (const model of VISION_MODELS) {
+    const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        return jsonResponse({ error: 'AI returned an empty response. Try clearer lighting.' }, 502);
+      }
+      try {
+        const parsed = parseJsonResponse(text);
+        parsed.modelUsed = model;
+        parsed.isMultiAngle = isMultiAngle;
+        return jsonResponse(parsed, 200);
+      } catch {
+        return jsonResponse({ error: 'Could not parse AI nutrition data. Please try again.' }, 502);
+      }
+    }
+
+    const errBody = await res.json().catch(() => ({}));
+    lastError = errBody?.error?.message || `AI service error (HTTP ${res.status})`;
+    if (res.status !== 404 && res.status !== 429 && res.status !== 503) {
+      return jsonResponse({ error: lastError }, 502);
+    }
+  }
+
+  return jsonResponse({ error: lastError }, 502);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -294,6 +443,9 @@ export default {
         if (pathname === '/api/sync' && method === 'PUT') {
           return await handlePutSync(request, env);
         }
+        if (pathname === '/api/scan-food' && method === 'POST') {
+          return await handleScanFood(request, env);
+        }
         return jsonResponse({ error: 'API route not found.' }, 404);
       } catch (err) {
         console.error('API Error:', err);
@@ -301,7 +453,6 @@ export default {
       }
     }
 
-    // Serve frontend static assets from public/
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }

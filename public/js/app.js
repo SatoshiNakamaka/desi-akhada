@@ -1251,36 +1251,13 @@ els.search.addEventListener('input', (e) => {
 
 // ==================== AHAR AI FOOD CAMERA & 2S 3D HOVER SCANNER ====================
 const foodScanner = new FoodScanner(els.foodWebcam);
-const savedGeminiKey = loadGeminiKey();
-els.geminiKeyInput.value = savedGeminiKey;
-if (savedGeminiKey && els.apiKeyBar) {
-  els.apiKeyBar.hidden = true;
-}
-
-els.toggleKeyBarBtn?.addEventListener('click', () => {
-  if (els.apiKeyBar) els.apiKeyBar.hidden = !els.apiKeyBar.hidden;
-});
-
-els.saveGeminiKeyBtn.addEventListener('click', () => {
-  const key = els.geminiKeyInput.value.trim();
-  try {
-    localStorage.setItem(GEMINI_KEY_STORAGE, key);
-  } catch {
-    // ignore
-  }
-  els.saveGeminiKeyBtn.textContent = key ? 'Saved ✓' : 'Cleared';
-  setTimeout(() => {
-    els.saveGeminiKeyBtn.textContent = 'Save Key';
-    if (key && els.apiKeyBar) els.apiKeyBar.hidden = true;
-  }, 900);
-});
+// API key is now stored securely on Cloudflare — hide the old manual key UI
+if (els.apiKeyBar) els.apiKeyBar.hidden = true;
+if (els.toggleKeyBarBtn) els.toggleKeyBarBtn.hidden = true;
 
 function showScanError(msg) {
   els.scanErrorMsg.textContent = msg;
   els.scanErrorMsg.hidden = !msg;
-  if (msg && msg.toLowerCase().includes('api key') && els.apiKeyBar) {
-    els.apiKeyBar.hidden = false;
-  }
 }
 
 async function openFoodCamera() {
@@ -1321,8 +1298,7 @@ async function runAiFoodAnalysis(base64Frames, isMultiAngle) {
     : 'Detecting foods & estimating portion calories...';
 
   try {
-    const apiKey = els.geminiKeyInput.value.trim() || loadGeminiKey();
-    const raw = await analyzeFoodFrames(base64Frames, { apiKey, isMultiAngle });
+    const raw = await analyzeFoodFrames(base64Frames, { isMultiAngle });
     const items = (raw.items || []).map((it, i) => normalizeScannedItem(it, i));
 
     if (!items.length) {

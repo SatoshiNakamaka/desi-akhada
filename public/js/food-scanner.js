@@ -1,11 +1,5 @@
 // Client-side Food Camera: Single Photo + <2s Multi-Angle 3D Hover Capture
-// Uses Google Gemini Vision REST API with automatic model fallback.
-
-const VISION_MODELS = [
-  'gemini-3.6-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash'
-];
+// Sends frames to Swasthya's private Cloudflare backend (/api/scan-food) — no user API key required.
 
 export class FoodScanner {
   constructor(videoEl) {
@@ -17,7 +11,6 @@ export class FoodScanner {
     this.captureCanvas = document.createElement('canvas');
     this.captureCtx = this.captureCanvas.getContext('2d');
 
-    // Tiny grayscale canvas to detect genuine camera movement between hover angles
     this.diffCanvas = document.createElement('canvas');
     this.diffCanvas.width = 32;
     this.diffCanvas.height = 32;
@@ -183,105 +176,25 @@ export async function fileToBase64(file, maxWidth = 960) {
   });
 }
 
-function buildNutritionPrompt(isMultiAngle) {
-  const angleNote = isMultiAngle
-    ? 'You are given 4 multi-angle frames captured during a 2-second 3D hover sweep over the dish. Use parallax, bowl/plate depth, pile height, and utensil scale across frames to estimate realistic gram weights.'
-    : 'You are given a single photo of food. Estimate realistic gram weights using visible plate/bowl/hand scale. If flat angle, occlusion, or deep bowls make portion weight uncertain, set portionConfidence to "low" and needsHoverScan to true.';
+export async function analyzeFoodFrames(base64List, { isMultiAngle = false } = {}) {
+  const res = await fetch('/api/scan-food', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      frames: base64List,
+      isMultiAngle
+    })
+  });
 
-  return `${angleNote}
-Identify every distinct Indian or global food item visible. Be realistic about Indian household portions (e.g., 1 medium roti ~35-40g, 1 jowar roti ~65g, 1 katori dal ~150g, 1 plate rice ~200g) and account for typical cooking oil/ghee if visibly present.
-
-Return STRICT JSON matching this exact schema (all nutrient numbers for the estimated portion, NOT per 100g):
-{
-  "dishTitle": "Short meal title",
-  "portionConfidence": "high" | "medium" | "low",
-  "needsHoverScan": boolean,
-  "confidenceReason": "One short sentence explaining portion estimate or why a 3D hover helps",
-  "items": [
-    {
-      "name": "Food item name",
-      "estimatedCount": "e.g. 2 medium rotis or 1 katori",
-      "grams": number,
-      "kcal": number,
-      "protein": number,
-      "carbs": number,
-      "fat": number,
-      "fiber": number,
-      "sugar": number,
-      "calcium": number,
-      "iron": number,
-      "magnesium": number,
-      "phosphorus": number,
-      "potassium": number,
-      "sodium": number,
-      "zinc": number,
-      "vitA": number,
-      "vitC": number,
-      "vitD": number,
-      "vitB12": number,
-      "folate": number
-    }
-  ]
-}
-Units: grams/protein/carbs/fat/fiber/sugar in g; calcium/iron/magnesium/phosphorus/potassium/sodium/zinc/vitC in mg; vitA/vitD/vitB12/folate in mcg. If no food is visible, return an empty items array.`;
-}
-
-function parseJsonResponse(rawText) {
-  const cleaned = rawText
-    .replace(/^```json\s*/i, '')
-    .replace(/^```\s*/i, '')
-    .replace(/```\s*$/i, '')
-    .trim();
-  return JSON.parse(cleaned);
-}
-
-export async function analyzeFoodFrames(base64List, { apiKey, isMultiAngle = false }) {
-  const key = (apiKey || '').trim();
-  if (!key) {
-    throw new Error('Paste your free Gemini API key above to run AI food detection.');
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('AI scanner requires your Cloudflare server (open your live Cloudflare URL or run npm run dev).');
   }
 
-  const parts = [
-    { text: buildNutritionPrompt(isMultiAngle) },
-    ...base64List.map((b64) => ({
-      inline_data: { mime_type: 'image/jpeg', data: b64 }
-    }))
-  ];
-
-  const payload = {
-    contents: [{ parts }],
-    generationConfig: {
-      responseMimeType: 'application/json'
-    }
-  };
-
-  let lastError = 'AI request failed.';
-
-  for (const model of VISION_MODELS) {
-    const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent?key=${encodeURIComponent(key)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (res.ok) {
-      const json = await res.json();
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error('AI returned an empty response. Try clearer lighting.');
-      const parsed = parseJsonResponse(text);
-      parsed.modelUsed = model;
-      parsed.isMultiAngle = isMultiAngle;
-      return parsed;
-    }
-
-    const errBody = await res.json().catch(() => ({}));
-    lastError = errBody?.error?.message || `HTTP ${res.status}`;
-    // Retry next model only on 404 (unavailable model) or 503 (busy)
-    if (res.status !== 404 && res.status !== 503) {
-      throw new Error(lastError);
-    }
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || `AI scan failed (HTTP ${res.status})`);
   }
-
-  throw new Error(lastError);
+  return data;
 }
