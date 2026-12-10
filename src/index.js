@@ -19,7 +19,8 @@ const MAX_SCAN_BYTES = 6 * 1024 * 1024; // 6 MB max image payload
 const VISION_MODELS = [
   'gemini-3.8-flash',
   'gemini-3.6-flash',
-  'gemini-3.5-flash-lite'
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite'
 ];
 
 function jsonResponse(payload, status = 200, extraHeaders = {}) {
@@ -89,15 +90,22 @@ async function getAuthenticatedUser(request, env) {
 async function handleHealth(env) {
   try {
     await env.DB.prepare('SELECT 1').first();
+    let tablesReady = true;
+    try {
+      await env.DB.prepare('SELECT 1 FROM users LIMIT 1').first();
+    } catch {
+      tablesReady = false;
+    }
     return jsonResponse({
       ok: true,
       service: 'swasthya-api',
       db: 'connected',
+      tablesReady,
       aiScanner: Boolean(env.GEMINI_API_KEY)
     });
-  } catch {
+  } catch (err) {
     return jsonResponse(
-      { ok: false, error: 'Database not initialized. Run schema.sql on D1 first.' },
+      { ok: false, error: `Database error: ${err?.message || 'not initialized'}` },
       500
     );
   }
@@ -325,7 +333,16 @@ function parseJsonResponse(rawText) {
     .replace(/^```\s*/i, '')
     .replace(/```\s*$/i, '')
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('Invalid JSON');
+  }
 }
 
 async function handleScanFood(request, env) {
@@ -334,11 +351,17 @@ async function handleScanFood(request, env) {
     return jsonResponse({ error: 'Sign in to your Swasthya account to use AI Plate Scanning.' }, 401);
   }
 
-  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  const apiKey = String(env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) {
     return jsonResponse(
       { error: 'AI scanner is not configured on the server yet (missing GEMINI_API_KEY secret).' },
       503
+    );
+  }
+  if (/[^\x21-\x7E]/.test(apiKey)) {
+    return jsonResponse(
+      { error: 'GEMINI_API_KEY has invalid characters or spaces. Re-paste only the raw key starting with AIza in Cloudflare Secrets.' },
+      500
     );
   }
 
@@ -379,18 +402,26 @@ async function handleScanFood(request, env) {
 
   for (const model of VISION_MODELS) {
     const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:generateContent`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey
-      },
-      body: JSON.stringify(payload)
-    });
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+    } catch (fetchErr) {
+      lastError = `Gemini connection error: ${fetchErr?.message || 'network failure'}`;
+      continue;
+    }
 
     if (res.ok) {
       const json = await res.json();
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const partsOut = json?.candidates?.[0]?.content?.parts || [];
+      const answerPart = partsOut.find((p) => p?.text && !p?.thought) || partsOut.find((p) => p?.text);
+      const text = answerPart?.text || '';
       if (!text) {
         return jsonResponse({ error: 'AI returned an empty response. Try clearer lighting.' }, 502);
       }
@@ -449,7 +480,11 @@ export default {
         return jsonResponse({ error: 'API route not found.' }, 404);
       } catch (err) {
         console.error('API Error:', err);
-        return jsonResponse({ error: 'Internal server error.' }, 500);
+        const rawMsg = String(err?.message || 'Unexpected error');
+        const safeMsg = env?.GEMINI_API_KEY
+          ? rawMsg.replaceAll(String(env.GEMINI_API_KEY), '[REDACTED]')
+          : rawMsg;
+        return jsonResponse({ error: `Server error: ${safeMsg}` }, 500);
       }
     }
 
