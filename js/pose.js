@@ -1,43 +1,51 @@
-import {
-  PoseLandmarker,
-  FilesetResolver
-} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+// Universal MediaPipe Pose Tracker for Desi Akhada
+// Driven by TRACKING_PROFILES from exercises.js so built-in and custom exercises track seamlessly.
 
-const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
-const WASM_URL =
+import { TRACKING_PROFILES } from './exercises.js';
+
+const VISION_BUNDLE_URL =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const WASM_ROOT_URL =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const POSE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
-const SKELETON_PAIRS = [
-  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
-  [11, 23], [12, 24], [23, 24],
-  [23, 25], [25, 27], [24, 26], [26, 28]
+// Clean upper & lower body skeleton edges
+const SKELETON_EDGES = [
+  [11, 12],
+  [11, 13], [13, 15],
+  [12, 14], [14, 16],
+  [11, 23], [12, 24],
+  [23, 24],
+  [23, 25], [25, 27],
+  [24, 26], [26, 28]
 ];
 
 function computeAngle(a, b, c) {
-  const radians =
+  const rad =
     Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
-  let deg = Math.abs((radians * 180) / Math.PI);
+  let deg = Math.abs((rad * 180) / Math.PI);
   if (deg > 180) deg = 360 - deg;
   return deg;
 }
 
-function avgVisibility(landmarks, triplet) {
-  return (
-    ((landmarks[triplet[0]]?.visibility ?? 0) +
-      (landmarks[triplet[1]]?.visibility ?? 0) +
-      (landmarks[triplet[2]]?.visibility ?? 0)) /
-    3
-  );
+function avgVisibility(landmarks, indices) {
+  let sum = 0;
+  for (const idx of indices) {
+    const lm = landmarks[idx];
+    if (!lm) return 0;
+    sum += lm.visibility ?? 1;
+  }
+  return sum / indices.length;
 }
 
 export class PoseTracker {
-  constructor(videoEl, canvasEl, stageEl, callbacks) {
+  constructor(videoEl, canvasEl, stageEl, { onUpdate } = {}) {
     this.video = videoEl;
     this.canvas = canvasEl;
     this.ctx = canvasEl.getContext('2d');
-    this.stage = stageEl;
-    this.callbacks = callbacks;
+    this.stageEl = stageEl;
+    this.onUpdate = onUpdate || (() => {});
 
     this.landmarker = null;
     this.stream = null;
@@ -46,253 +54,378 @@ export class PoseTracker {
     this.paused = false;
 
     this.exercise = null;
-    this.lastVideoTime = -1;
-    this.lastFrameTimestamp = 0;
+    this.profile = TRACKING_PROFILES.squat;
 
-    this.stageState = 'up';
-    this.smoothedAngle = null;
-    this.holdAccum = 0;
+    this.resetTrackingState();
   }
 
-  async loadModel() {
+  setExercise(exercise) {
+    this.exercise = exercise;
+    this.profile =
+      TRACKING_PROFILES[exercise?.trackingType] || TRACKING_PROFILES.squat;
+    this.resetTrackingState();
+  }
+
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    this.lastFrameTime = performance.now();
+  }
+
+  resetTrackingState() {
+    this.stage = this.profile?.direction === 'up-down' ? 'down' : 'up';
+    this.smoothedAngle = null;
+    this.holdSeconds = 0;
+    this.lastRepAt = 0;
+    this.lastVideoTime = -1;
+    this.lastFrameTime = performance.now();
+  }
+
+  async ensureModelLoaded() {
     if (this.landmarker) return;
-    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+    const visionModule = await import(VISION_BUNDLE_URL);
+    const { FilesetResolver, PoseLandmarker } = visionModule;
+    const wasmFileset = await FilesetResolver.forVisionTasks(WASM_ROOT_URL);
+
     try {
-      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
+      this.landmarker = await PoseLandmarker.createFromOptions(wasmFileset, {
+        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: 'GPU' },
         runningMode: 'VIDEO',
-        numPoses: 1
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5
       });
     } catch {
-      // Fallback to CPU if WebGL delegate is unavailable
-      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
+      // Fallback cleanly to CPU if WebGL/GPU delegate is unavailable
+      this.landmarker = await PoseLandmarker.createFromOptions(wasmFileset, {
+        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: 'CPU' },
         runningMode: 'VIDEO',
-        numPoses: 1
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5
       });
     }
   }
 
-  setExercise(ex) {
-    this.exercise = ex;
-    this.resetTrackingState();
-  }
-
-  resetTrackingState() {
-    this.stageState = this.exercise?.direction === 'up' ? 'down' : 'up';
-    this.smoothedAngle = null;
-    this.holdAccum = 0;
-  }
-
-  setPaused(flag) {
-    this.paused = flag;
-  }
-
   async start() {
-    await this.loadModel();
+    if (this.running) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Webcam access is not supported in this browser.');
+    }
+
+    await this.ensureModelLoaded();
+
     this.stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: {
+        facingMode: 'user',
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      },
       audio: false
     });
+
     this.video.srcObject = this.stream;
-
     await new Promise((resolve) => {
-      this.video.onloadedmetadata = () => resolve();
+      if (this.video.readyState >= 1) resolve();
+      else this.video.onloadedmetadata = () => resolve();
     });
+    await this.video.play();
 
-    this.canvas.width = this.video.videoWidth;
-    this.canvas.height = this.video.videoHeight;
-    this.stage.style.aspectRatio = `${this.video.videoWidth} / ${this.video.videoHeight}`;
-
+    this.syncCanvasSize();
     this.running = true;
-    this.lastVideoTime = -1;
-    this.lastFrameTimestamp = performance.now();
+    this.paused = false;
+    this.resetTrackingState();
     this.loop();
   }
 
   stop() {
     this.running = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
     }
     this.video.srcObject = null;
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    if (this.ctx) {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
   }
 
-  loop = () => {
-    if (!this.running) return;
+  syncCanvasSize() {
+    const w = this.video.videoWidth || 1280;
+    const h = this.video.videoHeight || 720;
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
+  }
+
+  // Auto-select left or right landmark triplet based on camera visibility
+  pickBestJoints(landmarks) {
+    const leftJoints = this.profile.joints || [23, 25, 27];
+    const rightJoints = leftJoints.map((i) => (i % 2 === 1 ? i + 1 : i));
+
+    const leftVis = avgVisibility(landmarks, leftJoints);
+    const rightVis = avgVisibility(landmarks, rightJoints);
+
+    const chosen = rightVis > leftVis ? rightJoints : leftJoints;
+    const bestVis = Math.max(leftVis, rightVis);
+    return { indices: chosen, visibility: bestVis };
+  }
+
+  evaluatePose(landmarks, dtSec) {
+    const { indices, visibility } = this.pickBestJoints(landmarks);
+    if (visibility < 0.45) {
+      return {
+        angle: null,
+        isGoodForm: false,
+        feedback: 'Step back so full body is visible',
+        repIncrement: false,
+        holdSeconds: this.holdSeconds,
+        activeJoints: indices
+      };
+    }
+
+    const [ia, ib, ic] = indices;
+    const rawAngle = computeAngle(landmarks[ia], landmarks[ib], landmarks[ic]);
+
+    // Smooth angle to eliminate landmark jitter
+    this.smoothedAngle =
+      this.smoothedAngle === null
+        ? rawAngle
+        : this.smoothedAngle * 0.45 + rawAngle * 0.55;
+
+    const angle = Math.round(this.smoothedAngle);
     const now = performance.now();
-    const dt = Math.min((now - this.lastFrameTimestamp) / 1000, 0.2);
-    this.lastFrameTimestamp = now;
+    const isHoldExercise =
+      this.exercise?.mode === 'hold' || this.profile.direction === 'hold';
+
+    let repIncrement = false;
+    let isGoodForm = true;
+    let feedback = 'Good form — keep moving';
+
+    // 1. HOLD / TIMED EXERCISES
+    if (isHoldExercise) {
+      if (this.profile.direction === 'hold') {
+        const minG = this.profile.minGood ?? 150;
+        const maxG = this.profile.maxGood ?? 185;
+        isGoodForm = angle >= minG && angle <= maxG;
+
+        if (isGoodForm) {
+          this.holdSeconds += dtSec;
+          feedback = 'Solid hold — brace core';
+        } else if (this.exercise?.trackingType === 'squat_hold') {
+          feedback = angle > maxG ? 'Drop hips lower to 90°' : 'Raise hips slightly';
+        } else {
+          feedback = 'Keep shoulders, hips & ankles straight';
+        }
+      } else {
+        // Active timed conditioning (e.g., skipping, shadow boxing, running)
+        this.holdSeconds += dtSec;
+        isGoodForm = true;
+        feedback = 'Active pace — keep rhythm steady';
+      }
+
+      return {
+        angle,
+        isGoodForm,
+        feedback,
+        repIncrement: false,
+        holdSeconds: this.holdSeconds,
+        activeJoints: indices
+      };
+    }
+
+    // 2. REP EXERCISES: UP-DOWN (e.g., lateral raises, jumping jacks, flys)
+    if (this.profile.direction === 'up-down') {
+      const low = this.profile.downAngle ?? 35;
+      const high = this.profile.upAngle ?? 85;
+
+      if (angle >= high) {
+        this.stage = 'up';
+        feedback = 'Peak reached — lower with control';
+      } else if (angle <= low && this.stage === 'up') {
+        if (now - this.lastRepAt > 350) {
+          this.stage = 'down';
+          this.lastRepAt = now;
+          repIncrement = true;
+          feedback = 'Clean rep!';
+        }
+      } else {
+        feedback = this.stage === 'down' ? 'Lift smoothly to target height' : 'Control the descent';
+      }
+
+      return {
+        angle,
+        isGoodForm,
+        feedback,
+        repIncrement,
+        holdSeconds: this.holdSeconds,
+        activeJoints: indices
+      };
+    }
+
+    // 3. REP EXERCISES: DOWN-UP (squats, push-ups, pulls, curls, hinges, presses)
+    const downT = this.profile.downAngle ?? 95;
+    const upT = this.profile.upAngle ?? 155;
+
+    // Extra posture check for push-ups / planks: detect sagging hips
+    if (this.exercise?.trackingType === 'push') {
+      const hipSide = indices[0] % 2 === 1 ? [11, 23, 27] : [12, 24, 28];
+      if (avgVisibility(landmarks, hipSide) > 0.5) {
+        const bodyLine = computeAngle(
+          landmarks[hipSide[0]],
+          landmarks[hipSide[1]],
+          landmarks[hipSide[2]]
+        );
+        if (bodyLine < 145) {
+          isGoodForm = false;
+          feedback = 'Brace core — keep hips aligned';
+        }
+      }
+    }
+
+    if (angle <= downT) {
+      this.stage = 'down';
+      if (isGoodForm) feedback = 'Good depth — drive cleanly up';
+    } else if (angle >= upT && this.stage === 'down') {
+      if (now - this.lastRepAt > 350) {
+        this.stage = 'up';
+        this.lastRepAt = now;
+        repIncrement = true;
+        feedback = 'Clean rep!';
+      }
+    } else if (isGoodForm) {
+      feedback =
+        this.stage === 'up'
+          ? 'Control the eccentric lower'
+          : 'Finish full extension';
+    }
+
+    return {
+      angle,
+      isGoodForm,
+      feedback,
+      repIncrement,
+      holdSeconds: this.holdSeconds,
+      activeJoints: indices
+    };
+  }
+
+  drawSkeleton(landmarks, activeJoints, angle, isGoodForm) {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!landmarks) return;
+
+    const lineColor = isGoodForm ? '#22c55e' : '#ef4444';
+
+    // Mirror X to match mirrored #webcam video
+    const pt = (idx) => {
+      const lm = landmarks[idx];
+      return { x: (1 - lm.x) * w, y: lm.y * h, v: lm.visibility ?? 1 };
+    };
+
+    // Draw body edges
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = lineColor;
+
+    for (const [a, b] of SKELETON_EDGES) {
+      const p1 = pt(a);
+      const p2 = pt(b);
+      if (p1.v < 0.4 || p2.v < 0.4) continue;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+
+    // Draw joints
+    const activeSet = new Set(activeJoints || []);
+    for (let i = 11; i <= 28; i++) {
+      const p = pt(i);
+      if (p.v < 0.4) continue;
+      const isPrimary = activeSet.has(i);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isPrimary ? 8 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = isPrimary ? '#f59e0b' : '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isPrimary ? '#ea580c' : lineColor;
+      ctx.stroke();
+    }
+
+    // Draw live angle badge at the pivot joint (middle joint of triplet)
+    if (angle !== null && activeJoints?.length === 3) {
+      const pivot = pt(activeJoints[1]);
+      if (pivot.v >= 0.4) {
+        const label = `${angle}°`;
+        ctx.font = '700 18px Outfit, sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bx = pivot.x + 14;
+        const by = pivot.y - 26;
+
+        ctx.fillStyle = 'rgba(34, 18, 8, 0.86)';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw + 18, 28, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillText(label, bx + 9, by + 20);
+      }
+    }
+  }
+
+  loop() {
+    if (!this.running) return;
+
+    const now = performance.now();
+    const dtSec = Math.min(0.25, Math.max(0, (now - this.lastFrameTime) / 1000));
+    this.lastFrameTime = now;
 
     if (
+      this.landmarker &&
       this.video.readyState >= 2 &&
       this.video.currentTime !== this.lastVideoTime
     ) {
       this.lastVideoTime = this.video.currentTime;
+      this.syncCanvasSize();
+
       const result = this.landmarker.detectForVideo(this.video, now);
-      this.handleResult(result, dt);
-    }
+      const landmarks = result?.landmarks?.[0] || null;
 
-    this.rafId = requestAnimationFrame(this.loop);
-  };
-
-  handleResult(result, dt) {
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    this.ctx.clearRect(0, 0, w, h);
-
-    const landmarks = result.landmarks?.[0];
-    if (!landmarks || !this.exercise) {
-      this.callbacks.onUpdate({
-        angle: null,
-        isGoodForm: false,
-        feedback: 'Step back so your full body is in view',
-        repIncrement: false,
-        holdSeconds: this.holdAccum
-      });
-      return;
-    }
-
-    // Choose whichever side (left or right) has higher landmark visibility
-    const leftVis = avgVisibility(landmarks, this.exercise.primary.left);
-    const rightVis = avgVisibility(landmarks, this.exercise.primary.right);
-    const side = leftVis >= rightVis ? 'left' : 'right';
-    const primaryTriplet = this.exercise.primary[side];
-
-    if (Math.max(leftVis, rightVis) < 0.45) {
-      this.drawSkeleton(landmarks, w, h, new Set(), primaryTriplet, null);
-      this.callbacks.onUpdate({
-        angle: null,
-        isGoodForm: false,
-        feedback: 'Adjust position — key joints partially hidden',
-        repIncrement: false,
-        holdSeconds: this.holdAccum
-      });
-      return;
-    }
-
-    const rawAngle = computeAngle(
-      landmarks[primaryTriplet[0]],
-      landmarks[primaryTriplet[1]],
-      landmarks[primaryTriplet[2]]
-    );
-    this.smoothedAngle =
-      this.smoothedAngle === null
-        ? rawAngle
-        : this.smoothedAngle * 0.55 + rawAngle * 0.45;
-    const angle = Math.round(this.smoothedAngle);
-
-    // Evaluate form checks
-    const badJoints = new Set();
-    let warning = '';
-    for (const check of this.exercise.formChecks) {
-      const triplet = check[side];
-      if (avgVisibility(landmarks, triplet) < 0.45) continue;
-      const checkAngle = computeAngle(
-        landmarks[triplet[0]],
-        landmarks[triplet[1]],
-        landmarks[triplet[2]]
-      );
-      if (checkAngle < check.min || checkAngle > check.max) {
-        triplet.forEach((idx) => badJoints.add(idx));
-        if (!warning) warning = check.message;
+      if (!landmarks) {
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        if (!this.paused) {
+          this.onUpdate({
+            angle: null,
+            isGoodForm: false,
+            feedback: 'Step into frame to begin',
+            repIncrement: false,
+            holdSeconds: this.holdSeconds
+          });
+        }
+      } else if (this.paused) {
+        this.drawSkeleton(landmarks, [], null, true);
+      } else {
+        const evalRes = this.evaluatePose(landmarks, dtSec);
+        this.drawSkeleton(
+          landmarks,
+          evalRes.activeJoints,
+          evalRes.angle,
+          evalRes.isGoodForm
+        );
+        this.onUpdate(evalRes);
       }
     }
 
-    const isGoodForm = badJoints.size === 0;
-    let repIncrement = false;
-
-    if (!this.paused) {
-      if (this.exercise.mode === 'hold') {
-        if (isGoodForm) {
-          this.holdAccum += dt;
-        }
-      } else if (this.exercise.direction === 'down') {
-        if (angle <= this.exercise.downAngle) {
-          this.stageState = 'down';
-        } else if (this.stageState === 'down' && angle >= this.exercise.upAngle) {
-          this.stageState = 'up';
-          repIncrement = true;
-        }
-      } else if (this.exercise.direction === 'up') {
-        if (angle >= this.exercise.upAngle) {
-          this.stageState = 'up';
-        } else if (this.stageState === 'up' && angle <= this.exercise.downAngle) {
-          this.stageState = 'down';
-          repIncrement = true;
-        }
-      }
-    }
-
-    this.drawSkeleton(landmarks, w, h, badJoints, primaryTriplet, angle);
-
-    this.callbacks.onUpdate({
-      angle,
-      isGoodForm,
-      feedback: warning || 'Good posture — keep moving smoothly',
-      repIncrement,
-      holdSeconds: this.holdAccum
-    });
-  }
-
-  drawSkeleton(landmarks, w, h, badJoints, primaryTriplet, angle) {
-    const ctx = this.ctx;
-    const toPoint = (idx) => ({
-      x: (1 - landmarks[idx].x) * w, // Mirror X to match CSS-mirrored video
-      y: landmarks[idx].y * h,
-      vis: landmarks[idx].visibility ?? 1
-    });
-
-    // Draw bones
-    ctx.lineCap = 'round';
-    for (const [i, j] of SKELETON_PAIRS) {
-      const a = toPoint(i);
-      const b = toPoint(j);
-      if (a.vis < 0.35 || b.vis < 0.35) continue;
-
-      const isBad = badJoints.has(i) && badJoints.has(j);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineWidth = isBad ? 7 : 5;
-      ctx.strokeStyle = isBad ? '#ef4444' : '#22c55e';
-      ctx.stroke();
-    }
-
-    // Draw joint circles
-    const keyIndices = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-    for (const idx of keyIndices) {
-      const p = toPoint(idx);
-      if (p.vis < 0.35) continue;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-      ctx.fillStyle = badJoints.has(idx) ? '#ef4444' : '#e5a924';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#1b1613';
-      ctx.stroke();
-    }
-
-    // Draw readable live angle badge beside primary joint
-    if (angle !== null && primaryTriplet) {
-      const vertex = toPoint(primaryTriplet[1]);
-      const label = `${angle}°`;
-      ctx.font = '700 18px Outfit, system-ui, sans-serif';
-      const padX = 10;
-      const textW = ctx.measureText(label).width;
-      const bx = vertex.x + 14;
-      const by = vertex.y - 16;
-
-      ctx.fillStyle = 'rgba(27, 22, 19, 0.85)';
-      ctx.beginPath();
-      ctx.roundRect(bx, by - 16, textW + padX * 2, 28, 8);
-      ctx.fill();
-
-      ctx.fillStyle = '#faf6ee';
-      ctx.fillText(label, bx + padX, by + 4);
-    }
+    this.rafId = requestAnimationFrame(() => this.loop());
   }
 }

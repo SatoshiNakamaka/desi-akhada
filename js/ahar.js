@@ -1,4 +1,17 @@
-// Complete Indian (IFCT-aligned) + Global Staples, Count/Size Portions & Live API Search
+// Complete Desi Akhada Food & Ingredient Database (IFCT India + Global Staples)
+// Includes Grams & Count/Size portions, live remote search, and validated custom DB additions.
+
+const CUSTOM_DB_FOODS_KEY = 'desi_akhada_custom_db_foods_v1';
+
+export const FOOD_DB_CATEGORIES = [
+  'Protein',
+  'Grains & Millets',
+  'Lentils & Legumes',
+  'Dairy & Fats',
+  'Fruits & Veg',
+  'Nuts & Seeds',
+  'Indian Meals & Snacks'
+];
 
 export const DAILY_VALUES = {
   kcal: 2000,
@@ -7,722 +20,612 @@ export const DAILY_VALUES = {
   fat: 70,
   fiber: 30,
   sugar: 50,
-  calcium: 1000,    // mg
-  iron: 18,         // mg
-  magnesium: 400,   // mg
-  phosphorus: 700,  // mg
-  potassium: 3500,  // mg
-  sodium: 2300,     // mg
-  zinc: 11,         // mg
-  vitA: 900,        // mcg
-  vitC: 90,         // mg
-  vitD: 20,         // mcg
-  vitB12: 2.4,      // mcg
-  folate: 400       // mcg
+  vitaminA: 900,
+  vitaminC: 90,
+  vitaminD: 20,
+  vitaminB12: 2.4,
+  folate: 400,
+  calcium: 1000,
+  iron: 18,
+  magnesium: 420,
+  potassium: 3500,
+  zinc: 11,
+  sodium: 2300,
+  phosphorus: 1000
 };
 
 export const MICRO_META = [
+  { key: 'vitaminA', label: 'Vitamin A', unit: 'mcg' },
+  { key: 'vitaminC', label: 'Vitamin C', unit: 'mg' },
+  { key: 'vitaminD', label: 'Vitamin D', unit: 'mcg' },
+  { key: 'vitaminB12', label: 'Vitamin B12', unit: 'mcg' },
+  { key: 'folate', label: 'Folate (B9)', unit: 'mcg' },
   { key: 'calcium', label: 'Calcium', unit: 'mg' },
   { key: 'iron', label: 'Iron', unit: 'mg' },
   { key: 'magnesium', label: 'Magnesium', unit: 'mg' },
-  { key: 'phosphorus', label: 'Phosphorus', unit: 'mg' },
   { key: 'potassium', label: 'Potassium', unit: 'mg' },
-  { key: 'sodium', label: 'Sodium', unit: 'mg' },
   { key: 'zinc', label: 'Zinc', unit: 'mg' },
-  { key: 'vitA', label: 'Vitamin A', unit: 'µg' },
-  { key: 'vitC', label: 'Vitamin C', unit: 'mg' },
-  { key: 'vitD', label: 'Vitamin D', unit: 'µg' },
-  { key: 'vitB12', label: 'Vitamin B12', unit: 'µg' },
-  { key: 'folate', label: 'Folate (B9)', unit: 'µg' }
+  { key: 'sodium', label: 'Sodium', unit: 'mg' },
+  { key: 'phosphorus', label: 'Phosphorus', unit: 'mg' }
 ];
 
-// Per 100g nutritional profiles + realistic Count & Size (Small/Medium/Large) gram weights
-export const LOCAL_FOODS = [
-  {
-    id: 'ind-paneer',
-    name: 'Paneer (Cottage Cheese, Fresh)',
-    localName: 'Chhena / Paneer',
-    category: 'Dairy & Fats',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'cube/block', plural: 'servings', sizes: { Small: 50, Medium: 100, Large: 150 } },
-    per100g: { kcal: 265, protein: 18.3, carbs: 3.4, fat: 20.8, fiber: 0, sugar: 2.6, calcium: 480, iron: 0.2, magnesium: 24, phosphorus: 320, potassium: 125, sodium: 22, zinc: 2.7, vitA: 195, vitC: 0, vitD: 0.3, vitB12: 0.8, folate: 18 }
-  },
-  {
-    id: 'ind-soya-chunks',
-    name: 'Soya Chunks (Textured Soy Protein, Dry)',
-    localName: 'Nutrela / Soya Badi',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 30, Medium: 50, Large: 75 } },
-    per100g: { kcal: 345, protein: 52.0, carbs: 33.0, fat: 0.5, fiber: 13.0, sugar: 4.5, calcium: 350, iron: 20.0, magnesium: 290, phosphorus: 680, potassium: 1800, sodium: 15, zinc: 4.8, vitA: 4, vitC: 0, vitD: 0, vitB12: 0, folate: 210 }
-  },
-  {
-    id: 'ind-ragi',
-    name: 'Ragi (Finger Millet Flour)',
-    localName: 'Nachni / Ragi',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (flour)', plural: 'katoris', sizes: { Small: 40, Medium: 65, Large: 90 } },
-    per100g: { kcal: 320, protein: 7.3, carbs: 72.0, fat: 1.3, fiber: 11.5, sugar: 0.6, calcium: 344, iron: 3.9, magnesium: 137, phosphorus: 283, potassium: 408, sodium: 11, zinc: 2.3, vitA: 42, vitC: 0, vitD: 0, vitB12: 0, folate: 18 }
-  },
-  {
-    id: 'ind-ragi-mudde',
-    name: 'Ragi Mudde (Cooked Finger Millet Ball)',
-    localName: 'Ragi Mudde / Sangati',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'mudde ball', plural: 'mudde balls', sizes: { Small: 150, Medium: 220, Large: 300 } },
-    per100g: { kcal: 115, protein: 2.6, carbs: 25.5, fat: 0.5, fiber: 4.1, sugar: 0.2, calcium: 122, iron: 1.4, magnesium: 49, phosphorus: 100, potassium: 145, sodium: 180, zinc: 0.8, vitA: 15, vitC: 0, vitD: 0, vitB12: 0, folate: 6 }
-  },
-  {
-    id: 'ind-jowar-roti',
-    name: 'Jowar Roti (Sorghum Flatbread)',
-    localName: 'Jolada Rotti',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'roti', plural: 'rotis', sizes: { Small: 45, Medium: 65, Large: 85 } },
-    per100g: { kcal: 235, protein: 7.1, carbs: 49.5, fat: 1.4, fiber: 6.8, sugar: 1.1, calcium: 20, iron: 2.9, magnesium: 112, phosphorus: 195, potassium: 245, sodium: 190, zinc: 1.2, vitA: 5, vitC: 0, vitD: 0, vitB12: 0, folate: 14 }
-  },
-  {
-    id: 'ind-bajra-roti',
-    name: 'Bajra Roti (Pearl Millet Flatbread)',
-    localName: 'Sajje Rotti / Bajra',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'roti', plural: 'rotis', sizes: { Small: 45, Medium: 65, Large: 85 } },
-    per100g: { kcal: 252, protein: 8.1, carbs: 47.0, fat: 3.6, fiber: 7.9, sugar: 0.9, calcium: 30, iron: 5.6, magnesium: 96, phosphorus: 210, potassium: 220, sodium: 185, zinc: 2.2, vitA: 12, vitC: 0, vitD: 0, vitB12: 0, folate: 32 }
-  },
-  {
-    id: 'ind-chapati',
-    name: 'Whole Wheat Chapati / Roti',
-    localName: 'Gehu Roti / Phulka',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'chapati', plural: 'chapatis', sizes: { Small: 30, Medium: 40, Large: 55 } },
-    per100g: { kcal: 240, protein: 7.8, carbs: 48.0, fat: 1.7, fiber: 6.5, sugar: 1.4, calcium: 26, iron: 2.7, magnesium: 88, phosphorus: 215, potassium: 235, sodium: 210, zinc: 1.8, vitA: 2, vitC: 0, vitD: 0, vitB12: 0, folate: 26 }
-  },
-  {
-    id: 'ind-dosa',
-    name: 'Plain Dosa (Crisp Rice & Lentil Crepe)',
-    localName: 'Dose / Dosa',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'dosa', plural: 'dosas', sizes: { Small: 70, Medium: 100, Large: 140 } },
-    per100g: { kcal: 168, protein: 3.9, carbs: 29.0, fat: 3.7, fiber: 1.2, sugar: 0.4, calcium: 18, iron: 0.9, magnesium: 22, phosphorus: 64, potassium: 86, sodium: 280, zinc: 0.5, vitA: 4, vitC: 0, vitD: 0, vitB12: 0, folate: 18 }
-  },
-  {
-    id: 'ind-rice-cooked',
-    name: 'Steamed White / Basmati Rice (Cooked)',
-    localName: 'Chawal / Anna',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori / bowl', plural: 'katoris', sizes: { Small: 100, Medium: 160, Large: 240 } },
-    per100g: { kcal: 130, protein: 2.7, carbs: 28.2, fat: 0.3, fiber: 0.4, sugar: 0.1, calcium: 10, iron: 0.2, magnesium: 12, phosphorus: 43, potassium: 35, sodium: 1, zinc: 0.5, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 3 }
-  },
-  {
-    id: 'ind-poha',
-    name: 'Flattened Rice (Poha, Dry)',
-    localName: 'Avalakki / Poha',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 40, Medium: 60, Large: 85 } },
-    per100g: { kcal: 346, protein: 6.6, carbs: 77.3, fat: 1.2, fiber: 2.4, sugar: 0.5, calcium: 20, iron: 20.0, magnesium: 52, phosphorus: 165, potassium: 140, sodium: 10, zinc: 1.1, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 12 }
-  },
-  {
-    id: 'ind-moong-dal',
-    name: 'Yellow Moong Dal (Split Green Gram, Dry)',
-    localName: 'Moong Dal / Hesaru Bele',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 40, Medium: 60, Large: 90 } },
-    per100g: { kcal: 348, protein: 24.5, carbs: 59.9, fat: 1.2, fiber: 8.2, sugar: 2.0, calcium: 75, iron: 3.9, magnesium: 135, phosphorus: 380, potassium: 1150, sodium: 16, zinc: 2.8, vitA: 24, vitC: 0, vitD: 0, vitB12: 0, folate: 145 }
-  },
-  {
-    id: 'ind-toor-dal',
-    name: 'Toor Dal (Pigeon Pea Split, Dry)',
-    localName: 'Arhar / Togari Bele',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 40, Medium: 60, Large: 90 } },
-    per100g: { kcal: 335, protein: 22.3, carbs: 57.6, fat: 1.7, fiber: 9.1, sugar: 2.4, calcium: 73, iron: 2.7, magnesium: 133, phosphorus: 304, potassium: 1104, sodium: 28, zinc: 2.6, vitA: 18, vitC: 0, vitD: 0, vitB12: 0, folate: 173 }
-  },
-  {
-    id: 'ind-rajma',
-    name: 'Rajma (Red Kidney Beans, Dry)',
-    localName: 'Rajma',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 45, Medium: 65, Large: 95 } },
-    per100g: { kcal: 333, protein: 22.9, carbs: 60.6, fat: 1.3, fiber: 15.2, sugar: 2.1, calcium: 143, iron: 5.1, magnesium: 140, phosphorus: 407, potassium: 1406, sodium: 24, zinc: 2.8, vitA: 2, vitC: 4.5, vitD: 0, vitB12: 0, folate: 394 }
-  },
-  {
-    id: 'ind-chana',
-    name: 'Kabuli Chana (Chickpeas, Dry)',
-    localName: 'Chole / Chana',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori (dry)', plural: 'katoris', sizes: { Small: 45, Medium: 65, Large: 95 } },
-    per100g: { kcal: 360, protein: 20.5, carbs: 61.0, fat: 6.0, fiber: 12.2, sugar: 4.8, calcium: 57, iron: 4.3, magnesium: 79, phosphorus: 252, potassium: 718, sodium: 24, zinc: 2.8, vitA: 3, vitC: 4.0, vitD: 0, vitB12: 0, folate: 557 }
-  },
-  {
-    id: 'ind-sattu',
-    name: 'Chana Sattu (Roasted Bengal Gram Flour)',
-    localName: 'Akhada Sattu',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'scoop / tbsp', plural: 'scoops', sizes: { Small: 20, Medium: 35, Large: 50 } },
-    per100g: { kcal: 376, protein: 22.4, carbs: 58.2, fat: 5.3, fiber: 11.4, sugar: 2.8, calcium: 62, iron: 5.8, magnesium: 118, phosphorus: 310, potassium: 820, sodium: 22, zinc: 3.1, vitA: 8, vitC: 0, vitD: 0, vitB12: 0, folate: 190 }
-  },
-  {
-    id: 'ind-sprouted-moong',
-    name: 'Sprouted Green Moong',
-    localName: 'Ankurit Moong',
-    category: 'Protein',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori', plural: 'katoris', sizes: { Small: 60, Medium: 100, Large: 150 } },
-    per100g: { kcal: 30, protein: 3.0, carbs: 5.9, fat: 0.2, fiber: 1.8, sugar: 4.1, calcium: 13, iron: 0.9, magnesium: 21, phosphorus: 54, potassium: 149, sodium: 6, zinc: 0.4, vitA: 2, vitC: 13.2, vitD: 0, vitB12: 0, folate: 61 }
-  },
-  {
-    id: 'ind-buffalo-milk',
-    name: 'Buffalo Milk (Whole)',
-    localName: 'Bhains Ka Doodh',
-    category: 'Dairy & Fats',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'glass', plural: 'glasses', sizes: { Small: 150, Medium: 250, Large: 350 } },
-    per100g: { kcal: 107, protein: 4.3, carbs: 5.2, fat: 7.5, fiber: 0, sugar: 5.2, calcium: 195, iron: 0.2, magnesium: 31, phosphorus: 117, potassium: 178, sodium: 52, zinc: 0.5, vitA: 69, vitC: 2.2, vitD: 0.1, vitB12: 0.4, folate: 6 }
-  },
-  {
-    id: 'ind-cow-milk',
-    name: 'Cow Milk (Whole)',
-    localName: 'Gai Ka Doodh',
-    category: 'Dairy & Fats',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'glass', plural: 'glasses', sizes: { Small: 150, Medium: 250, Large: 350 } },
-    per100g: { kcal: 67, protein: 3.3, carbs: 4.8, fat: 3.7, fiber: 0, sugar: 4.8, calcium: 120, iron: 0.1, magnesium: 12, phosphorus: 93, potassium: 150, sodium: 44, zinc: 0.4, vitA: 46, vitC: 1.0, vitD: 0.1, vitB12: 0.45, folate: 5 }
-  },
-  {
-    id: 'ind-curd',
-    name: 'Curd / Plain Yogurt (Dahi)',
-    localName: 'Dahi / Mosaru',
-    category: 'Dairy & Fats',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori', plural: 'katoris', sizes: { Small: 100, Medium: 150, Large: 225 } },
-    per100g: { kcal: 60, protein: 3.5, carbs: 4.7, fat: 3.3, fiber: 0, sugar: 4.7, calcium: 149, iron: 0.1, magnesium: 14, phosphorus: 95, potassium: 155, sodium: 46, zinc: 0.6, vitA: 32, vitC: 0.8, vitD: 0.1, vitB12: 0.4, folate: 7 }
-  },
-  {
-    id: 'ind-ghee',
-    name: 'Desi Cow Ghee (Clarified Butter)',
-    localName: 'Shuddh Ghee',
-    category: 'Dairy & Fats',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'spoon', plural: 'spoons', sizes: { Small: 5, Medium: 10, Large: 15 } },
-    per100g: { kcal: 900, protein: 0, carbs: 0, fat: 99.8, fiber: 0, sugar: 0, calcium: 4, iron: 0, magnesium: 0, phosphorus: 3, potassium: 5, sodium: 2, zinc: 0, vitA: 840, vitC: 0, vitD: 1.8, vitB12: 0.1, folate: 0 }
-  },
-  {
-    id: 'ind-makhana',
-    name: 'Makhana (Fox Nuts / Lotus Seeds, Roasted)',
-    localName: 'Phool Makhana',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori', plural: 'katoris', sizes: { Small: 20, Medium: 35, Large: 50 } },
-    per100g: { kcal: 347, protein: 9.7, carbs: 76.9, fat: 0.1, fiber: 14.5, sugar: 0, calcium: 60, iron: 1.4, magnesium: 210, phosphorus: 200, potassium: 500, sodium: 5, zinc: 1.2, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 15 }
-  },
-  {
-    id: 'ind-idli',
-    name: 'Steamed Rice & Urad Idli',
-    localName: 'Idli',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'idli', plural: 'idlis', sizes: { Small: 35, Medium: 50, Large: 65 } },
-    per100g: { kcal: 146, protein: 4.6, carbs: 29.8, fat: 0.6, fiber: 1.6, sugar: 0.4, calcium: 24, iron: 1.1, magnesium: 28, phosphorus: 76, potassium: 98, sodium: 260, zinc: 0.6, vitA: 2, vitC: 0, vitD: 0, vitB12: 0, folate: 22 }
-  },
-  {
-    id: 'ind-onion',
-    name: 'Red / Yellow Onion (Raw)',
-    localName: 'Pyaz / Eerulli',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'onion', plural: 'onions', sizes: { Small: 70, Medium: 110, Large: 150 } },
-    per100g: { kcal: 40, protein: 1.1, carbs: 9.3, fat: 0.1, fiber: 1.7, sugar: 4.2, calcium: 23, iron: 0.2, magnesium: 10, phosphorus: 29, potassium: 146, sodium: 4, zinc: 0.2, vitA: 0, vitC: 7.4, vitD: 0, vitB12: 0, folate: 19 }
-  },
-  {
-    id: 'ind-tomato',
-    name: 'Tomato (Fresh Ripe)',
-    localName: 'Tamatar',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'tomato', plural: 'tomatoes', sizes: { Small: 75, Medium: 120, Large: 180 } },
-    per100g: { kcal: 18, protein: 0.9, carbs: 3.9, fat: 0.2, fiber: 1.2, sugar: 2.6, calcium: 10, iron: 0.3, magnesium: 11, phosphorus: 24, potassium: 237, sodium: 5, zinc: 0.2, vitA: 42, vitC: 13.7, vitD: 0, vitB12: 0, folate: 15 }
-  },
-  {
-    id: 'ind-potato',
-    name: 'Potato (Boiled / Raw)',
-    localName: 'Aloo / Batate',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'potato', plural: 'potatoes', sizes: { Small: 100, Medium: 170, Large: 250 } },
-    per100g: { kcal: 77, protein: 2.0, carbs: 17.5, fat: 0.1, fiber: 2.2, sugar: 0.8, calcium: 12, iron: 0.8, magnesium: 23, phosphorus: 57, potassium: 421, sodium: 6, zinc: 0.3, vitA: 0, vitC: 19.7, vitD: 0, vitB12: 0, folate: 16 }
-  },
-  {
-    id: 'ind-palak',
-    name: 'Spinach (Palak, Raw)',
-    localName: 'Palak',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'bunch / cup', plural: 'cups', sizes: { Small: 50, Medium: 100, Large: 160 } },
-    per100g: { kcal: 23, protein: 2.9, carbs: 3.6, fat: 0.4, fiber: 2.2, sugar: 0.4, calcium: 99, iron: 2.7, magnesium: 79, phosphorus: 49, potassium: 558, sodium: 79, zinc: 0.5, vitA: 469, vitC: 28.1, vitD: 0, vitB12: 0, folate: 194 }
-  },
-  {
-    id: 'ind-bhindi',
-    name: 'Okra / Ladyfinger (Bhindi)',
-    localName: 'Bhindi / Bendekayi',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'katori', plural: 'katoris', sizes: { Small: 65, Medium: 100, Large: 150 } },
-    per100g: { kcal: 33, protein: 1.9, carbs: 7.5, fat: 0.2, fiber: 3.2, sugar: 1.5, calcium: 82, iron: 0.6, magnesium: 57, phosphorus: 61, potassium: 299, sodium: 7, zinc: 0.6, vitA: 36, vitC: 23.0, vitD: 0, vitB12: 0, folate: 60 }
-  },
-  {
-    id: 'ind-jaggery',
-    name: 'Organic Cane Jaggery (Gud)',
-    localName: 'Gud / Bella',
-    category: 'Grains & Millets',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'piece', plural: 'pieces', sizes: { Small: 10, Medium: 20, Large: 35 } },
-    per100g: { kcal: 383, protein: 0.4, carbs: 95.0, fat: 0.1, fiber: 0, sugar: 89.0, calcium: 80, iron: 11.0, magnesium: 75, phosphorus: 40, potassium: 1050, sodium: 30, zinc: 0.4, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 0 }
-  },
-  {
-    id: 'ind-coconut-water',
-    name: 'Tender Coconut Water',
-    localName: 'Nariyal Pani',
-    category: 'Fruits & Veg',
-    origin: 'India',
-    source: 'IFCT India',
-    portions: { unit: 'coconut / glass', plural: 'glasses', sizes: { Small: 200, Medium: 300, Large: 420 } },
-    per100g: { kcal: 19, protein: 0.7, carbs: 3.7, fat: 0.2, fiber: 1.1, sugar: 2.6, calcium: 24, iron: 0.3, magnesium: 25, phosphorus: 20, potassium: 250, sodium: 105, zinc: 0.1, vitA: 0, vitC: 2.4, vitD: 0, vitB12: 0, folate: 3 }
-  },
-  {
-    id: 'glb-oats',
-    name: 'Rolled Oats (Dry)',
-    localName: 'Jai / Oats',
-    category: 'Grains & Millets',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'cup / katori', plural: 'cups', sizes: { Small: 40, Medium: 60, Large: 90 } },
-    per100g: { kcal: 379, protein: 13.2, carbs: 67.7, fat: 6.5, fiber: 10.1, sugar: 0.9, calcium: 52, iron: 4.3, magnesium: 138, phosphorus: 410, potassium: 362, sodium: 6, zinc: 3.6, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 32 }
-  },
-  {
-    id: 'glb-whey',
-    name: 'Whey Protein Concentrate (Standard)',
-    localName: 'Whey Protein',
-    category: 'Protein',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'scoop', plural: 'scoops', sizes: { Small: 25, Medium: 33, Large: 42 } },
-    per100g: { kcal: 380, protein: 76.0, carbs: 8.5, fat: 4.5, fiber: 0, sugar: 5.0, calcium: 420, iron: 0.8, magnesium: 65, phosphorus: 340, potassium: 480, sodium: 240, zinc: 1.4, vitA: 15, vitC: 0, vitD: 0, vitB12: 2.1, folate: 12 }
-  },
-  {
-    id: 'glb-chicken-breast',
-    name: 'Chicken Breast (Skinless, Raw)',
-    localName: 'Murgh Seena',
-    category: 'Protein',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'breast fillet', plural: 'fillets', sizes: { Small: 120, Medium: 175, Large: 240 } },
-    per100g: { kcal: 120, protein: 22.5, carbs: 0, fat: 2.6, fiber: 0, sugar: 0, calcium: 5, iron: 0.4, magnesium: 28, phosphorus: 213, potassium: 334, sodium: 45, zinc: 0.7, vitA: 9, vitC: 0, vitD: 0.1, vitB12: 0.3, folate: 9 }
-  },
-  {
-    id: 'glb-egg-whole',
-    name: 'Whole Chicken Egg (Raw / Boiled)',
-    localName: 'Anda',
-    category: 'Protein',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'egg', plural: 'eggs', sizes: { Small: 42, Medium: 50, Large: 58 } },
-    per100g: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5, fiber: 0, sugar: 0.4, calcium: 56, iron: 1.8, magnesium: 12, phosphorus: 198, potassium: 138, sodium: 142, zinc: 1.3, vitA: 160, vitC: 0, vitD: 2.0, vitB12: 0.9, folate: 47 }
-  },
-  {
-    id: 'glb-egg-white',
-    name: 'Egg White (Albumen)',
-    localName: 'Ande Ki Safedi',
-    category: 'Protein',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'egg white', plural: 'egg whites', sizes: { Small: 28, Medium: 33, Large: 40 } },
-    per100g: { kcal: 52, protein: 10.9, carbs: 0.7, fat: 0.2, fiber: 0, sugar: 0.7, calcium: 7, iron: 0.1, magnesium: 11, phosphorus: 15, potassium: 163, sodium: 166, zinc: 0.03, vitA: 0, vitC: 0, vitD: 0, vitB12: 0.1, folate: 4 }
-  },
-  {
-    id: 'glb-almonds',
-    name: 'Almonds (Raw)',
-    localName: 'Badam',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'almond', plural: 'almonds', sizes: { Small: 1.0, Medium: 1.2, Large: 1.5 } },
-    per100g: { kcal: 579, protein: 21.2, carbs: 21.6, fat: 49.9, fiber: 12.5, sugar: 4.4, calcium: 269, iron: 3.7, magnesium: 270, phosphorus: 481, potassium: 733, sodium: 1, zinc: 3.1, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 44 }
-  },
-  {
-    id: 'glb-walnuts',
-    name: 'Walnuts (Halves)',
-    localName: 'Akhrot',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'half', plural: 'halves', sizes: { Small: 2.0, Medium: 2.8, Large: 3.8 } },
-    per100g: { kcal: 654, protein: 15.2, carbs: 13.7, fat: 65.2, fiber: 6.7, sugar: 2.6, calcium: 98, iron: 2.9, magnesium: 158, phosphorus: 346, potassium: 441, sodium: 2, zinc: 3.1, vitA: 1, vitC: 1.3, vitD: 0, vitB12: 0, folate: 98 }
-  },
-  {
-    id: 'glb-peanuts',
-    name: 'Peanuts (Raw / Dry Roasted)',
-    localName: 'Moongphali / Shenga',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'handful', plural: 'handfuls', sizes: { Small: 20, Medium: 30, Large: 45 } },
-    per100g: { kcal: 567, protein: 25.8, carbs: 16.1, fat: 49.2, fiber: 8.5, sugar: 4.7, calcium: 92, iron: 4.6, magnesium: 168, phosphorus: 376, potassium: 705, sodium: 18, zinc: 3.3, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 240 }
-  },
-  {
-    id: 'glb-chia',
-    name: 'Chia Seeds',
-    localName: 'Chia Beej',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'tbsp', plural: 'tbsp', sizes: { Small: 8, Medium: 12, Large: 16 } },
-    per100g: { kcal: 486, protein: 16.5, carbs: 42.1, fat: 30.7, fiber: 34.4, sugar: 0, calcium: 631, iron: 7.7, magnesium: 335, phosphorus: 860, potassium: 407, sodium: 16, zinc: 4.6, vitA: 5, vitC: 1.6, vitD: 0, vitB12: 0, folate: 49 }
-  },
-  {
-    id: 'glb-pumpkin-seeds',
-    name: 'Pumpkin Seeds (Pepitas)',
-    localName: 'Kaddu Ke Beej',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'tbsp', plural: 'tbsp', sizes: { Small: 10, Medium: 15, Large: 22 } },
-    per100g: { kcal: 559, protein: 30.2, carbs: 10.7, fat: 49.0, fiber: 6.0, sugar: 1.4, calcium: 46, iron: 8.8, magnesium: 592, phosphorus: 1233, potassium: 809, sodium: 7, zinc: 7.8, vitA: 1, vitC: 1.9, vitD: 0, vitB12: 0, folate: 58 }
-  },
-  {
-    id: 'glb-banana',
-    name: 'Banana (Ripe)',
-    localName: 'Kela / Balehannu',
-    category: 'Fruits & Veg',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'banana', plural: 'bananas', sizes: { Small: 90, Medium: 118, Large: 140 } },
-    per100g: { kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6, sugar: 12.2, calcium: 5, iron: 0.3, magnesium: 27, phosphorus: 22, potassium: 358, sodium: 1, zinc: 0.2, vitA: 3, vitC: 8.7, vitD: 0, vitB12: 0, folate: 20 }
-  },
-  {
-    id: 'glb-apple',
-    name: 'Apple (Fresh with Skin)',
-    localName: 'Seb',
-    category: 'Fruits & Veg',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'apple', plural: 'apples', sizes: { Small: 140, Medium: 182, Large: 225 } },
-    per100g: { kcal: 52, protein: 0.3, carbs: 13.8, fat: 0.2, fiber: 2.4, sugar: 10.4, calcium: 6, iron: 0.1, magnesium: 5, phosphorus: 11, potassium: 107, sodium: 1, zinc: 0.04, vitA: 3, vitC: 4.6, vitD: 0, vitB12: 0, folate: 3 }
-  },
-  {
-    id: 'glb-sweet-potato',
-    name: 'Sweet Potato (Boiled / Baked)',
-    localName: 'Shakarkandi / Genasu',
-    category: 'Fruits & Veg',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'sweet potato', plural: 'sweet potatoes', sizes: { Small: 90, Medium: 130, Large: 200 } },
-    per100g: { kcal: 86, protein: 1.6, carbs: 20.1, fat: 0.1, fiber: 3.0, sugar: 4.2, calcium: 30, iron: 0.6, magnesium: 25, phosphorus: 47, potassium: 337, sodium: 55, zinc: 0.3, vitA: 709, vitC: 2.4, vitD: 0, vitB12: 0, folate: 11 }
-  },
-  {
-    id: 'glb-avocado',
-    name: 'Avocado (Raw, Edible Flesh)',
-    localName: 'Makhan Phal',
-    category: 'Fruits & Veg',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'avocado', plural: 'avocados', sizes: { Small: 100, Medium: 150, Large: 200 } },
-    per100g: { kcal: 160, protein: 2.0, carbs: 8.5, fat: 14.7, fiber: 6.7, sugar: 0.7, calcium: 12, iron: 0.6, magnesium: 29, phosphorus: 52, potassium: 485, sodium: 7, zinc: 0.6, vitA: 7, vitC: 10.0, vitD: 0, vitB12: 0, folate: 81 }
-  },
-  {
-    id: 'glb-salmon',
-    name: 'Atlantic Salmon (Raw)',
-    localName: 'Rawas / Salmon',
-    category: 'Protein',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'fillet', plural: 'fillets', sizes: { Small: 115, Medium: 170, Large: 230 } },
-    per100g: { kcal: 208, protein: 20.4, carbs: 0, fat: 13.4, fiber: 0, sugar: 0, calcium: 9, iron: 0.3, magnesium: 27, phosphorus: 240, potassium: 363, sodium: 59, zinc: 0.4, vitA: 58, vitC: 0, vitD: 11.0, vitB12: 3.2, folate: 26 }
-  },
-  {
-    id: 'glb-quinoa',
-    name: 'Quinoa (Uncooked)',
-    localName: 'Quinoa',
-    category: 'Grains & Millets',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'cup (dry)', plural: 'cups', sizes: { Small: 45, Medium: 85, Large: 130 } },
-    per100g: { kcal: 368, protein: 14.1, carbs: 64.2, fat: 6.1, fiber: 7.0, sugar: 0, calcium: 47, iron: 4.6, magnesium: 197, phosphorus: 457, potassium: 563, sodium: 5, zinc: 3.1, vitA: 1, vitC: 0, vitD: 0, vitB12: 0, folate: 184 }
-  },
-  {
-    id: 'glb-greek-yogurt',
-    name: 'Greek Yogurt (Plain, Low-Fat)',
-    localName: 'Hung Curd / Chakka',
-    category: 'Dairy & Fats',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'cup / katori', plural: 'cups', sizes: { Small: 100, Medium: 150, Large: 225 } },
-    per100g: { kcal: 73, protein: 9.9, carbs: 3.9, fat: 1.9, fiber: 0, sugar: 3.6, calcium: 115, iron: 0.1, magnesium: 11, phosphorus: 137, potassium: 141, sodium: 34, zinc: 0.6, vitA: 90, vitC: 0.8, vitD: 0, vitB12: 0.5, folate: 12 }
-  },
-  {
-    id: 'glb-broccoli',
-    name: 'Broccoli (Raw)',
-    localName: 'Hari Gobhi',
-    category: 'Fruits & Veg',
-    origin: 'Global',
-    source: 'USDA / Global',
-    portions: { unit: 'cup florets', plural: 'cups', sizes: { Small: 65, Medium: 90, Large: 140 } },
-    per100g: { kcal: 34, protein: 2.8, carbs: 6.6, fat: 0.4, fiber: 2.6, sugar: 1.7, calcium: 47, iron: 0.7, magnesium: 21, phosphorus: 66, potassium: 316, sodium: 33, zinc: 0.4, vitA: 31, vitC: 89.2, vitD: 0, vitB12: 0, folate: 63 }
-  }
-];
+// Compact builder: macros = [kcal, protein, carbs, fat, fiber, sugar]
+// micros = [vitA, vitC, vitD, vitB12, folate, calcium, iron, mag, potas, zinc, sodium, phos]
+function f(id, name, localName, category, origin, source, macros, micros, portion) {
+  const [kcal, protein, carbs, fat, fiber, sugar] = macros;
+  const [
+    vitaminA = 0, vitaminC = 0, vitaminD = 0, vitaminB12 = 0,
+    folate = 0, calcium = 0, iron = 0, magnesium = 0,
+    potassium = 0, zinc = 0, sodium = 0, phosphorus = 0
+  ] = micros;
 
-const remoteCache = new Map();
-
-export function emptyNutrients() {
   return {
-    kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0,
-    calcium: 0, iron: 0, magnesium: 0, phosphorus: 0, potassium: 0,
-    sodium: 0, zinc: 0, vitA: 0, vitC: 0, vitD: 0, vitB12: 0, folate: 0
+    id,
+    name,
+    localName,
+    category,
+    origin,
+    source,
+    per100g: {
+      kcal, protein, carbs, fat, fiber, sugar,
+      vitaminA, vitaminC, vitaminD, vitaminB12,
+      folate, calcium, iron, magnesium,
+      potassium, zinc, sodium, phosphorus
+    },
+    portion: portion || { unit: 'serving', plural: 'servings', sizes: { Small: 50, Medium: 100, Large: 150 } }
   };
 }
 
-// Always returns a valid Count + Small/Medium/Large config (including for live API or saved foods)
-export function getPortionConfig(food) {
-  if (food?.portions?.sizes) return food.portions;
+const P = {
+  roti:    { unit: 'roti',   plural: 'rotis',   sizes: { Small: 30, Medium: 40, Large: 55 } },
+  bhakri:  { unit: 'bhakri', plural: 'bhakris', sizes: { Small: 50, Medium: 70, Large: 95 } },
+  bowl:    { unit: 'katori', plural: 'katoris', sizes: { Small: 100, Medium: 150, Large: 220 } },
+  plate:   { unit: 'plate',  plural: 'plates',  sizes: { Small: 150, Medium: 250, Large: 350 } },
+  glass:   { unit: 'glass',  plural: 'glasses', sizes: { Small: 150, Medium: 250, Large: 350 } },
+  scoop:   { unit: 'scoop',  plural: 'scoops',  sizes: { Small: 25, Medium: 33, Large: 40 } },
+  tbsp:    { unit: 'tbsp',   plural: 'tbsp',    sizes: { Small: 5, Medium: 15, Large: 25 } },
+  egg:     { unit: 'egg',    plural: 'eggs',    sizes: { Small: 44, Medium: 50, Large: 60 } },
+  slice:   { unit: 'slice',  plural: 'slices',  sizes: { Small: 25, Medium: 32, Large: 42 } },
+  piece:   { unit: 'piece',  plural: 'pieces',  sizes: { Small: 30, Medium: 50, Large: 80 } },
+  fruit:   { unit: 'fruit',  plural: 'fruits',  sizes: { Small: 90, Medium: 130, Large: 180 } },
+  handful: { unit: 'handful',plural: 'handfuls',sizes: { Small: 15, Medium: 28, Large: 45 } },
+  idli:    { unit: 'idli',   plural: 'idlis',   sizes: { Small: 35, Medium: 50, Large: 70 } },
+  dosa:    { unit: 'dosa',   plural: 'dosas',   sizes: { Small: 70, Medium: 100, Large: 140 } }
+};
 
-  if (food?.defaultBatchGrams) {
-    const base = food.defaultBatchGrams;
+export const LOCAL_FOODS = [
+  // ==================== PROTEIN ====================
+  f('paneer', 'Paneer (Fresh Cottage Cheese)', 'Chhena / Paneer', 'Protein', 'India', 'IFCT India',
+    [265, 18.3, 3.4, 20.8, 0, 2.6], [190, 0, 0.3, 0.8, 18, 480, 0.2, 24, 110, 2.5, 22, 330], P.piece),
+  f('paneer-lowfat', 'Low-Fat Paneer (Malai-Free)', 'Toned Milk Paneer', 'Protein', 'India', 'IFCT India',
+    [172, 21.0, 4.2, 7.8, 0, 3.0], [70, 0, 0.1, 0.9, 16, 460, 0.2, 25, 120, 2.6, 28, 340], P.piece),
+  f('soya-chunks', 'Soya Chunks (Dry, Nutrela)', 'Soyabean Badi', 'Protein', 'India', 'IFCT India',
+    [345, 52.0, 33.0, 0.5, 13.0, 4.0], [10, 0, 0, 0, 305, 350, 20.0, 280, 1790, 4.8, 20, 650], P.bowl),
+  f('soya-chunks-boiled', 'Soya Chunks (Boiled & Squeezed)', 'Ubli Soyabean Badi', 'Protein', 'India', 'IFCT India',
+    [115, 17.3, 11.0, 0.2, 4.3, 1.3], [3, 0, 0, 0, 100, 115, 6.6, 92, 590, 1.6, 8, 215], P.bowl),
+  f('tofu', 'Firm Tofu (Soy Paneer)', 'Soya Paneer / Tofu', 'Protein', 'Global', 'USDA',
+    [144, 15.8, 2.8, 8.7, 2.3, 0.6], [0, 0.2, 0, 0, 29, 350, 2.7, 58, 237, 1.6, 14, 190], P.piece),
+  f('chicken-breast', 'Chicken Breast (Cooked, Skinless)', 'Murga Seena', 'Protein', 'Global', 'IFCT / USDA',
+    [165, 31.0, 0, 3.6, 0, 0], [6, 0, 0.1, 0.34, 4, 15, 1.0, 29, 256, 1.0, 74, 228], P.piece),
+  f('chicken-thigh', 'Chicken Thigh (Cooked, Boneless)', 'Murga Tangdi', 'Protein', 'Global', 'USDA',
+    [209, 26.0, 0, 10.9, 0, 0], [16, 0, 0.2, 0.45, 8, 12, 1.3, 24, 242, 2.1, 84, 198], P.piece),
+  f('egg-whole', 'Whole Egg (Boiled)', 'Ubla Anda', 'Protein', 'India', 'IFCT India',
+    [155, 12.6, 1.1, 10.6, 0, 1.1], [149, 0, 2.2, 1.1, 44, 50, 1.2, 10, 126, 1.1, 124, 172], P.egg),
+  f('egg-white', 'Egg White (Boiled)', 'Ande Ka Safed Bhag', 'Protein', 'India', 'IFCT India',
+    [52, 10.9, 0.7, 0.2, 0, 0.7], [0, 0, 0, 0.09, 4, 7, 0.1, 11, 163, 0.03, 166, 15],
+    { unit: 'egg white', plural: 'egg whites', sizes: { Small: 28, Medium: 33, Large: 40 } }),
+  f('fish-rohu', 'Rohu Fish (Cooked)', 'Rohu Machhli', 'Protein', 'India', 'IFCT India',
+    [118, 21.5, 0, 3.2, 0, 0], [22, 0, 4.5, 2.4, 14, 110, 1.1, 32, 320, 1.1, 68, 240], P.piece),
+  f('fish-salmon', 'Salmon Fillet (Cooked)', 'Rawas / Salmon', 'Protein', 'Global', 'USDA',
+    [206, 22.1, 0, 12.4, 0, 0], [50, 0, 11.0, 3.2, 29, 15, 0.8, 30, 384, 0.6, 61, 252], P.piece),
+  f('prawns', 'Prawns / Shrimp (Cooked)', 'Jhinga', 'Protein', 'India', 'IFCT India',
+    [99, 24.0, 0.2, 0.3, 0, 0], [54, 0, 0.1, 1.6, 24, 70, 0.5, 39, 259, 1.6, 111, 237], P.bowl),
+  f('mutton-lean', 'Goat / Mutton (Lean, Cooked)', 'Bakra Gosht', 'Protein', 'India', 'IFCT India',
+    [143, 27.1, 0, 3.0, 0, 0], [0, 0, 0.1, 1.2, 5, 17, 3.7, 27, 405, 5.3, 86, 201], P.bowl),
+  f('whey-concentrate', 'Whey Protein Concentrate (Unflavored / Flavored)', 'Whey Protein', 'Protein', 'Global', 'Lab Avg',
+    [390, 76.0, 9.0, 5.5, 1.0, 4.5], [0, 0, 0, 1.8, 12, 420, 1.2, 65, 520, 1.5, 210, 340], P.scoop),
+  f('whey-isolate', 'Whey Protein Isolate', 'Whey Isolate', 'Protein', 'Global', 'Lab Avg',
+    [372, 86.0, 3.5, 1.2, 0.5, 1.5], [0, 0, 0, 2.1, 10, 360, 0.8, 55, 440, 1.0, 180, 290], P.scoop),
+  f('plant-protein', 'Plant Protein Powder (Pea + Rice)', 'Vanaspati Protein', 'Protein', 'Global', 'Lab Avg',
+    [378, 74.0, 10.0, 4.8, 4.5, 1.5], [0, 0, 0, 0, 20, 140, 18.0, 90, 360, 3.5, 650, 410], P.scoop),
+  f('sattu', 'Chana Sattu (Roasted Bengal Gram Flour)', 'Sattu', 'Protein', 'India', 'IFCT India',
+    [378, 22.5, 58.2, 5.6, 11.8, 3.1], [28, 1.5, 0, 0, 172, 95, 6.2, 138, 820, 3.2, 32, 340], P.scoop),
+  f('hung-curd', 'Greek Yogurt / Hung Curd (Chakka)', 'Tanga Dahi / Greek Yogurt', 'Protein', 'India', 'IFCT / USDA',
+    [97, 9.5, 4.0, 4.5, 0, 3.6], [48, 0, 0.1, 0.6, 10, 145, 0.1, 14, 165, 0.7, 45, 140], P.bowl),
+  f('sprouted-moong', 'Sprouted Green Moong', 'Ankurit Moong', 'Protein', 'India', 'IFCT India',
+    [105, 8.2, 17.5, 0.5, 4.6, 2.2], [18, 15.0, 0, 0, 115, 36, 1.8, 54, 310, 0.9, 12, 125], P.bowl),
+  f('roasted-chana', 'Roasted Split Bengal Gram (Bhuna Chana)', 'Bhuna Chana', 'Protein', 'India', 'IFCT India',
+    [369, 20.8, 59.8, 5.4, 12.2, 2.9], [25, 1.0, 0, 0, 165, 68, 5.8, 125, 760, 2.9, 28, 310], P.handful),
+
+  // ==================== LENTILS & LEGUMES (DAL / KATHOL) ====================
+  f('toor-dal-raw', 'Toor / Arhar Dal (Dry)', 'Arhar Dal (Kacchi)', 'Lentils & Legumes', 'India', 'IFCT India',
+    [331, 21.7, 55.2, 1.6, 9.1, 2.4], [24, 0, 0, 0, 229, 72, 5.4, 132, 1392, 3.1, 17, 304], P.tbsp),
+  f('dal-tadka', 'Cooked Yellow Dal (Toor / Moong)', 'Paki Dal Tadka', 'Lentils & Legumes', 'India', 'IFCT India',
+    [118, 6.2, 16.4, 3.2, 3.8, 1.1], [35, 3.2, 0, 0, 62, 26, 1.8, 38, 285, 0.9, 240, 96], P.bowl),
+  f('moong-dal-raw', 'Yellow Moong Dal (Dry)', 'Dhuli Moong Dal', 'Lentils & Legumes', 'India', 'IFCT India',
+    [348, 24.5, 59.0, 1.2, 8.2, 2.0], [18, 0, 0, 0, 210, 75, 4.4, 155, 1150, 2.7, 15, 370], P.tbsp),
+  f('masoor-dal-raw', 'Red Lentils / Masoor Dal (Dry)', 'Masoor Dal', 'Lentils & Legumes', 'India', 'IFCT India',
+    [343, 24.4, 58.6, 1.1, 10.4, 1.8], [16, 1.5, 0, 0, 204, 56, 7.6, 115, 910, 3.4, 18, 315], P.tbsp),
+  f('chana-dal-raw', 'Chana Dal (Split Bengal Gram, Dry)', 'Chana Dal', 'Lentils & Legumes', 'India', 'IFCT India',
+    [360, 20.8, 59.8, 5.6, 15.3, 2.7], [28, 0, 0, 0, 216, 56, 5.3, 138, 860, 3.1, 24, 331], P.tbsp),
+  f('urad-dal-raw', 'Urad Dal (Black Gram, Dry)', 'Urad Dal', 'Lentils & Legumes', 'India', 'IFCT India',
+    [341, 23.8, 58.4, 1.4, 11.7, 1.6], [12, 0, 0, 0, 216, 138, 7.6, 190, 983, 3.4, 27, 379], P.tbsp),
+  f('rajma-cooked', 'Rajma (Red Kidney Beans, Boiled)', 'Ubla Rajma', 'Lentils & Legumes', 'India', 'IFCT India',
+    [127, 8.7, 22.8, 0.5, 6.4, 0.3], [0, 1.2, 0, 0, 130, 28, 2.9, 45, 403, 1.1, 12, 142], P.bowl),
+  f('chole-cooked', 'Kabuli Chana (Chickpeas, Boiled)', 'Uble Chole', 'Lentils & Legumes', 'India', 'IFCT India',
+    [164, 8.9, 27.4, 2.6, 7.6, 4.8], [3, 1.3, 0, 0, 172, 49, 2.9, 48, 291, 1.5, 16, 168], P.bowl),
+  f('kala-chana-cooked', 'Kala Chana (Black Chickpeas, Boiled)', 'Ubla Kala Chana', 'Lentils & Legumes', 'India', 'IFCT India',
+    [152, 8.6, 25.1, 2.1, 8.4, 2.0], [10, 1.0, 0, 0, 145, 62, 3.4, 56, 330, 1.4, 18, 158], P.bowl),
+  f('lobia-cooked', 'Black-Eyed Peas (Lobia, Boiled)', 'Chawli / Lobia', 'Lentils & Legumes', 'India', 'IFCT India',
+    [116, 7.7, 20.8, 0.5, 6.5, 3.3], [2, 0.4, 0, 0, 208, 24, 2.5, 53, 278, 1.3, 8, 156], P.bowl),
+  f('green-peas', 'Green Peas (Boiled)', 'Hari Matar', 'Lentils & Legumes', 'India', 'IFCT India',
+    [84, 5.4, 15.6, 0.2, 5.5, 5.9], [40, 14.2, 0, 0, 63, 27, 1.5, 39, 271, 1.2, 5, 117], P.bowl),
+
+  // ==================== GRAINS, ROTIS & MILLETS (ANAJ) ====================
+  f('wheat-roti', 'Whole Wheat Roti / Chapati (Plain)', 'Gehu Ki Roti / Phulka', 'Grains & Millets', 'India', 'IFCT India',
+    [297, 9.8, 56.5, 3.7, 9.2, 1.8], [0, 0, 0, 0, 32, 35, 3.6, 98, 280, 2.1, 210, 235], P.roti),
+  f('jowar-roti', 'Jowar Bhakri / Sorghum Roti', 'Jowar Bhakri', 'Grains & Millets', 'India', 'IFCT India',
+    [262, 7.6, 54.0, 1.5, 7.5, 1.1], [0, 0, 0, 0, 24, 22, 3.1, 110, 265, 1.5, 160, 210], P.bhakri),
+  f('bajra-roti', 'Bajra Bhakri / Pearl Millet Roti', 'Bajre Ki Roti', 'Grains & Millets', 'India', 'IFCT India',
+    [282, 8.4, 51.8, 4.1, 8.6, 1.0], [18, 0, 0, 0, 28, 30, 5.2, 95, 290, 2.2, 165, 225], P.bhakri),
+  f('ragi-mudde', 'Ragi Mudde (Finger Millet Ball)', 'Ragi Mudde / Sangati', 'Grains & Millets', 'India', 'IFCT India',
+    [128, 2.9, 26.8, 0.6, 4.4, 0.3], [6, 0, 0, 0, 14, 138, 1.8, 55, 165, 0.9, 15, 112],
+    { unit: 'mudde', plural: 'muddes', sizes: { Small: 150, Medium: 220, Large: 300 } }),
+  f('ragi-flour', 'Ragi / Finger Millet Flour (Raw)', 'Nachni / Ragi Atta', 'Grains & Millets', 'India', 'IFCT India',
+    [320, 7.2, 66.8, 1.9, 11.2, 0.6], [15, 0, 0, 0, 34, 364, 4.6, 146, 443, 2.5, 11, 283], P.tbsp),
+  f('rolled-oats', 'Rolled Oats (Dry)', 'Jau / Oats', 'Grains & Millets', 'Global', 'USDA',
+    [389, 16.9, 66.3, 6.9, 10.6, 0.9], [0, 0, 0, 0, 56, 54, 4.7, 177, 429, 4.0, 2, 523], P.bowl),
+  f('white-rice-cooked', 'White Rice (Steamed / Boiled)', 'Safed Chawal', 'Grains & Millets', 'India', 'IFCT India',
+    [130, 2.7, 28.2, 0.3, 0.4, 0.1], [0, 0, 0, 0, 3, 10, 0.2, 12, 35, 0.5, 1, 43], P.bowl),
+  f('brown-rice-cooked', 'Brown Rice (Cooked)', 'Bhura Chawal', 'Grains & Millets', 'India', 'IFCT / USDA',
+    [123, 2.7, 25.6, 1.0, 1.6, 0.2], [0, 0, 0, 0, 9, 10, 0.5, 39, 86, 0.7, 4, 103], P.bowl),
+  f('basmati-rice-raw', 'Basmati Rice (Dry, Raw)', 'Kacha Basmati Chawal', 'Grains & Millets', 'India', 'IFCT India',
+    [356, 7.9, 78.2, 0.6, 1.4, 0.2], [0, 0, 0, 0, 16, 12, 0.8, 35, 115, 1.2, 4, 118], P.bowl),
+  f('poha-cooked', 'Kanda Poha (Cooked Flattened Rice)', 'Poha', 'Grains & Millets', 'India', 'IFCT India',
+    [138, 2.8, 24.2, 3.4, 1.8, 1.4], [12, 4.5, 0, 0, 14, 18, 2.6, 28, 112, 0.5, 290, 64], P.plate),
+  f('upma-cooked', 'Suji / Rava Upma (Cooked)', 'Rava Upma', 'Grains & Millets', 'India', 'IFCT India',
+    [142, 3.6, 22.4, 4.2, 2.1, 1.2], [18, 3.0, 0, 0, 16, 20, 1.1, 24, 105, 0.6, 310, 68], P.bowl),
+  f('dalia-cooked', 'Broken Wheat Dalia (Cooked)', 'Gehu Dalia', 'Grains & Millets', 'India', 'IFCT India',
+    [98, 3.4, 19.6, 0.6, 3.8, 0.4], [0, 0, 0, 0, 18, 14, 1.2, 36, 118, 0.8, 95, 92], P.bowl),
+  f('idli', 'Steamed Rice & Lentil Idli', 'Idli', 'Grains & Millets', 'India', 'IFCT India',
+    [146, 4.5, 29.8, 0.6, 1.4, 0.4], [0, 0, 0, 0, 22, 18, 0.9, 26, 98, 0.6, 210, 74], P.idli),
+  f('plain-dosa', 'Plain Dosa (Tawa Roasted)', 'Sada Dosa', 'Grains & Millets', 'India', 'IFCT India',
+    [168, 4.1, 29.5, 3.8, 1.2, 0.5], [0, 0, 0, 0, 18, 16, 0.8, 24, 92, 0.5, 265, 68], P.dosa),
+  f('besan-chilla', 'Besan Chilla (Gram Flour Savoury Pancake)', 'Besan Chilla', 'Grains & Millets', 'India', 'IFCT India',
+    [186, 8.9, 24.4, 5.8, 4.8, 2.0], [22, 4.0, 0, 0, 78, 32, 2.4, 62, 310, 1.3, 280, 142], P.dosa),
+  f('quinoa-cooked', 'Quinoa (Cooked)', 'Quinoa', 'Grains & Millets', 'Global', 'USDA',
+    [120, 4.4, 21.3, 1.9, 2.8, 0.9], [1, 0, 0, 0, 42, 17, 1.5, 64, 172, 1.1, 7, 152], P.bowl),
+  f('whole-wheat-bread', 'Whole Wheat Bread (Atta Bread)', 'Atta Bread', 'Grains & Millets', 'Global', 'USDA',
+    [247, 12.5, 41.3, 3.4, 6.8, 4.3], [0, 0, 0, 0, 44, 107, 2.5, 75, 250, 1.8, 450, 212], P.slice),
+  f('white-bread', 'White Sandwich Bread', 'Safed Bread', 'Grains & Millets', 'Global', 'USDA',
+    [265, 8.8, 49.4, 3.2, 2.7, 5.0], [0, 0, 0, 0, 25, 140, 3.2, 23, 115, 0.7, 490, 98], P.slice),
+  f('sweet-potato', 'Sweet Potato (Boiled / Roasted)', 'Shakarkandi', 'Grains & Millets', 'India', 'IFCT India',
+    [86, 1.6, 20.1, 0.1, 3.0, 4.2], [709, 12.8, 0, 0, 6, 30, 0.6, 25, 337, 0.3, 36, 47], P.fruit),
+  f('potato-boiled', 'Potato (Boiled)', 'Ubla Aloo', 'Grains & Millets', 'India', 'IFCT India',
+    [87, 1.9, 20.1, 0.1, 1.8, 0.9], [0, 7.4, 0, 0, 9, 8, 0.3, 20, 328, 0.3, 5, 40], P.fruit),
+
+  // ==================== DAIRY & FATS (DUGDH / GHEE) ====================
+  f('cow-milk', 'Cow Milk (Toned / Full)', 'Gaay Ka Doodh', 'Dairy & Fats', 'India', 'IFCT India',
+    [64, 3.3, 4.9, 3.5, 0, 4.9], [46, 0.5, 0.1, 0.45, 5, 118, 0.1, 11, 148, 0.4, 44, 93], P.glass),
+  f('buffalo-milk', 'Buffalo Milk (Full Cream)', 'Bhains Ka Doodh', 'Dairy & Fats', 'India', 'IFCT India',
+    [107, 3.9, 5.2, 7.5, 0, 5.2], [53, 1.0, 0.2, 0.4, 6, 169, 0.1, 20, 178, 0.5, 52, 117], P.glass),
+  f('skim-milk', 'Double-Toned / Skim Milk', 'Fat-Free Doodh', 'Dairy & Fats', 'India', 'IFCT India',
+    [41, 3.4, 5.0, 0.8, 0, 5.0], [12, 0, 0.1, 0.48, 5, 122, 0.1, 11, 154, 0.4, 46, 98], P.glass),
+  f('curd-dahi', 'Homemade Curd / Yogurt (Dahi)', 'Dahi', 'Dairy & Fats', 'India', 'IFCT India',
+    [61, 3.5, 4.7, 3.3, 0, 4.7], [30, 0.5, 0.1, 0.37, 7, 121, 0.1, 12, 155, 0.6, 46, 95], P.bowl),
+  f('chaas', 'Spiced Buttermilk (Chaas)', 'Chhaas / Mattha', 'Dairy & Fats', 'India', 'IFCT India',
+    [24, 1.4, 2.0, 1.1, 0, 1.8], [10, 0.5, 0, 0.15, 3, 48, 0.1, 6, 68, 0.2, 140, 38], P.glass),
+  f('desi-ghee', 'Pure Desi Cow Ghee', 'Desi Ghee', 'Dairy & Fats', 'India', 'IFCT India',
+    [897, 0, 0, 99.6, 0, 0], [840, 0, 0.8, 0, 0, 4, 0, 0, 5, 0, 2, 3], P.tbsp),
+  f('butter-salted', 'Salted Dairy Butter', 'Makkhan', 'Dairy & Fats', 'Global', 'USDA',
+    [717, 0.9, 0.1, 81.1, 0, 0.1], [684, 0, 0.5, 0.17, 3, 24, 0, 2, 24, 0.1, 643, 24], P.tbsp),
+  f('olive-oil', 'Extra Virgin Olive Oil', 'Jaitoon Ka Tel', 'Dairy & Fats', 'Global', 'USDA',
+    [884, 0, 0, 100.0, 0, 0], [0, 0, 0, 0, 0, 1, 0.6, 0, 1, 0, 2, 0], P.tbsp),
+  f('mustard-oil', 'Cold-Pressed Mustard Oil', 'Sarson Ka Tel', 'Dairy & Fats', 'India', 'IFCT India',
+    [884, 0, 0, 100.0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], P.tbsp),
+  f('coconut-oil', 'Virgin Coconut Oil', 'Nariyal Tel', 'Dairy & Fats', 'India', 'IFCT India',
+    [892, 0, 0, 99.1, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], P.tbsp),
+  f('cheddar-cheese', 'Processed / Cheddar Cheese', 'Cheese', 'Dairy & Fats', 'Global', 'USDA',
+    [403, 24.9, 1.3, 33.1, 0, 0.5], [265, 0, 0.6, 0.83, 18, 721, 0.7, 28, 98, 3.1, 621, 512], P.slice),
+
+  // ==================== NUTS & SEEDS (MEWE / BEEJ) ====================
+  f('peanut-butter', 'Natural Unsweetened Peanut Butter', 'Moongfali Butter', 'Nuts & Seeds', 'Global', 'USDA',
+    [598, 25.8, 19.6, 50.4, 8.0, 4.5], [0, 0, 0, 0, 92, 49, 1.9, 168, 649, 2.9, 17, 358], P.tbsp),
+  f('almonds', 'Almonds (Raw / Soaked)', 'Badam', 'Nuts & Seeds', 'India', 'IFCT India',
+    [579, 21.2, 21.6, 49.9, 12.5, 4.4], [0, 0, 0, 0, 44, 269, 3.7, 270, 733, 3.1, 1, 481], P.handful),
+  f('walnuts', 'Walnuts (Akhrot)', 'Akhrot', 'Nuts & Seeds', 'India', 'IFCT India',
+    [654, 15.2, 13.7, 65.2, 6.7, 2.6], [1, 1.3, 0, 0, 98, 98, 2.9, 158, 441, 3.1, 2, 346], P.handful),
+  f('peanuts', 'Roasted Peanuts', 'Bhuni Moongfali', 'Nuts & Seeds', 'India', 'IFCT India',
+    [585, 23.7, 21.5, 49.7, 8.0, 4.2], [0, 0, 0, 0, 145, 54, 2.3, 176, 658, 3.3, 6, 358], P.handful),
+  f('cashews', 'Cashew Nuts (Kaju)', 'Kaju', 'Nuts & Seeds', 'India', 'IFCT India',
+    [553, 18.2, 30.2, 43.9, 3.3, 5.9], [0, 0.5, 0, 0, 25, 37, 6.7, 292, 660, 5.8, 12, 593], P.handful),
+  f('pistachios', 'Pistachios (Pista)', 'Pista', 'Nuts & Seeds', 'India', 'IFCT India',
+    [560, 20.2, 27.2, 45.3, 10.6, 7.7], [26, 5.6, 0, 0, 51, 105, 3.9, 121, 1025, 2.2, 1, 490], P.handful),
+  f('chia-seeds', 'Chia Seeds', 'Chia Beej', 'Nuts & Seeds', 'Global', 'USDA',
+    [486, 16.5, 42.1, 30.7, 34.4, 0], [16, 1.6, 0, 0, 49, 631, 7.7, 335, 407, 4.6, 16, 860], P.tbsp),
+  f('flax-seeds', 'Flax Seeds (Alsi)', 'Alsi Ke Beej', 'Nuts & Seeds', 'India', 'IFCT India',
+    [534, 18.3, 28.9, 42.2, 27.3, 1.6], [0, 0.6, 0, 0, 87, 255, 5.7, 392, 813, 4.3, 30, 642], P.tbsp),
+  f('pumpkin-seeds', 'Pumpkin Seeds (Pepitas)', 'Kaddu Ke Beej', 'Nuts & Seeds', 'Global', 'USDA',
+    [559, 30.2, 10.7, 49.1, 6.0, 1.4], [1, 1.9, 0, 0, 58, 46, 8.8, 592, 809, 7.8, 7, 1233], P.tbsp),
+  f('sunflower-seeds', 'Sunflower Seeds', 'Surajmukhi Beej', 'Nuts & Seeds', 'Global', 'USDA',
+    [584, 20.8, 20.0, 51.5, 8.6, 2.6], [3, 1.4, 0, 0, 227, 78, 5.3, 325, 645, 5.0, 9, 660], P.tbsp),
+  f('sesame-seeds', 'White Sesame Seeds (Til)', 'Safed Til', 'Nuts & Seeds', 'India', 'IFCT India',
+    [573, 17.7, 23.4, 49.7, 11.8, 0.3], [0, 0, 0, 0, 97, 975, 14.6, 351, 468, 7.8, 11, 629], P.tbsp),
+
+  // ==================== FRUITS & VEGETABLES (PHAL / SABZI) ====================
+  f('banana', 'Banana (Ripe)', 'Kela', 'Fruits & Veg', 'India', 'IFCT India',
+    [89, 1.1, 22.8, 0.3, 2.6, 12.2], [3, 8.7, 0, 0, 20, 5, 0.3, 27, 358, 0.15, 1, 22], P.fruit),
+  f('apple', 'Apple (With Skin)', 'Seb', 'Fruits & Veg', 'India', 'IFCT India',
+    [52, 0.3, 13.8, 0.2, 2.4, 10.4], [3, 4.6, 0, 0, 3, 6, 0.1, 5, 107, 0.04, 1, 11], P.fruit),
+  f('papaya', 'Ripe Papaya', 'Papita', 'Fruits & Veg', 'India', 'IFCT India',
+    [43, 0.5, 10.8, 0.3, 1.7, 7.8], [47, 60.9, 0, 0, 37, 20, 0.25, 21, 182, 0.08, 8, 10], P.bowl),
+  f('pomegranate', 'Pomegranate Seeds (Anar)', 'Anar Dana', 'Fruits & Veg', 'India', 'IFCT India',
+    [83, 1.7, 18.7, 1.2, 4.0, 13.7], [0, 10.2, 0, 0, 38, 10, 0.3, 12, 236, 0.35, 3, 36], P.bowl),
+  f('guava', 'Guava (Amrood)', 'Amrood / Peru', 'Fruits & Veg', 'India', 'IFCT India',
+    [68, 2.6, 14.3, 1.0, 5.4, 8.9], [31, 228.3, 0, 0, 49, 18, 0.26, 22, 417, 0.23, 2, 40], P.fruit),
+  f('orange', 'Orange / Mosambi', 'Santra', 'Fruits & Veg', 'India', 'IFCT India',
+    [47, 0.9, 11.8, 0.1, 2.4, 9.4], [11, 53.2, 0, 0, 30, 40, 0.1, 10, 181, 0.07, 0, 14], P.fruit),
+  f('mango', 'Ripe Mango', 'Aam', 'Fruits & Veg', 'India', 'IFCT India',
+    [60, 0.8, 15.0, 0.4, 1.6, 13.7], [54, 36.4, 0, 0, 43, 11, 0.16, 10, 168, 0.09, 1, 14], P.fruit),
+  f('watermelon', 'Watermelon', 'Tarbooj', 'Fruits & Veg', 'India', 'IFCT India',
+    [30, 0.6, 7.6, 0.2, 0.4, 6.2], [28, 8.1, 0, 0, 3, 7, 0.24, 10, 112, 0.1, 1, 11], P.bowl),
+  f('dates', 'Dates (Khajoor)', 'Khajoor', 'Fruits & Veg', 'India', 'IFCT / USDA',
+    [277, 1.8, 75.0, 0.2, 6.7, 66.5], [7, 0, 0, 0, 15, 64, 0.9, 54, 696, 0.44, 1, 62],
+    { unit: 'date', plural: 'dates', sizes: { Small: 8, Medium: 12, Large: 22 } }),
+  f('spinach', 'Spinach (Raw / Blanched)', 'Palak', 'Fruits & Veg', 'India', 'IFCT India',
+    [23, 2.9, 3.6, 0.4, 2.2, 0.4], [469, 28.1, 0, 0, 194, 99, 2.7, 79, 558, 0.53, 79, 49], P.bowl),
+  f('broccoli', 'Broccoli (Steamed)', 'Hari Gobhi / Broccoli', 'Fruits & Veg', 'Global', 'USDA',
+    [35, 2.4, 7.2, 0.4, 3.3, 1.4], [77, 64.9, 0, 0, 108, 40, 0.67, 21, 293, 0.45, 41, 67], P.bowl),
+  f('cauliflower', 'Cauliflower', 'Phool Gobhi', 'Fruits & Veg', 'India', 'IFCT India',
+    [25, 1.9, 5.0, 0.3, 2.0, 1.9], [0, 48.2, 0, 0, 57, 22, 0.42, 15, 299, 0.27, 30, 44], P.bowl),
+  f('cabbage', 'Green Cabbage', 'Patta Gobhi', 'Fruits & Veg', 'India', 'IFCT India',
+    [25, 1.3, 5.8, 0.1, 2.5, 3.2], [5, 36.6, 0, 0, 43, 40, 0.47, 12, 170, 0.18, 18, 26], P.bowl),
+  f('carrot', 'Red / Orange Carrot', 'Gajar', 'Fruits & Veg', 'India', 'IFCT India',
+    [41, 0.9, 9.6, 0.2, 2.8, 4.7], [835, 5.9, 0, 0, 19, 33, 0.3, 12, 320, 0.24, 69, 35], P.fruit),
+  f('tomato', 'Fresh Tomato', 'Tamatar', 'Fruits & Veg', 'India', 'IFCT India',
+    [18, 0.9, 3.9, 0.2, 1.2, 2.6], [42, 13.7, 0, 0, 15, 10, 0.27, 11, 237, 0.17, 5, 24], P.fruit),
+  f('onion', 'Red Onion', 'Pyaz / Kanda', 'Fruits & Veg', 'India', 'IFCT India',
+    [40, 1.1, 9.3, 0.1, 1.7, 4.2], [0, 7.4, 0, 0, 19, 23, 0.21, 10, 146, 0.17, 4, 29], P.fruit),
+  f('cucumber', 'Cucumber (Kheera)', 'Kheera / Kakdi', 'Fruits & Veg', 'India', 'IFCT India',
+    [15, 0.7, 3.6, 0.1, 0.5, 1.7], [5, 2.8, 0, 0, 7, 16, 0.28, 13, 147, 0.2, 2, 24], P.fruit),
+  f('bhindi', 'Okra / Ladyfinger (Raw)', 'Bhindi', 'Fruits & Veg', 'India', 'IFCT India',
+    [33, 1.9, 7.5, 0.2, 3.2, 1.5], [36, 23.0, 0, 0, 60, 82, 0.62, 57, 299, 0.58, 7, 61], P.bowl),
+  f('lauki', 'Bottle Gourd (Lauki)', 'Lauki / Dudhi', 'Fruits & Veg', 'India', 'IFCT India',
+    [14, 0.6, 3.4, 0.02, 0.5, 1.2], [1, 10.1, 0, 0, 6, 26, 0.2, 11, 150, 0.7, 2, 13], P.bowl),
+  f('capsicum', 'Green Bell Pepper', 'Shimla Mirch', 'Fruits & Veg', 'India', 'IFCT India',
+    [20, 0.9, 4.6, 0.2, 1.7, 2.4], [18, 80.4, 0, 0, 10, 10, 0.34, 10, 175, 0.13, 3, 20], P.fruit),
+  f('beetroot', 'Beetroot (Raw / Boiled)', 'Chukandar', 'Fruits & Veg', 'India', 'IFCT India',
+    [43, 1.6, 9.6, 0.2, 2.8, 6.8], [2, 4.9, 0, 0, 109, 16, 0.8, 23, 325, 0.35, 78, 40], P.fruit),
+  f('mushroom', 'White Button Mushrooms', 'Khumbi / Mushroom', 'Fruits & Veg', 'Global', 'USDA',
+    [22, 3.1, 3.3, 0.3, 1.0, 2.0], [0, 2.1, 0.2, 0.04, 17, 3, 0.5, 9, 318, 0.52, 5, 86], P.bowl),
+  f('avocado', 'Avocado (Butter Fruit)', 'Makhanphal / Avocado', 'Fruits & Veg', 'Global', 'USDA',
+    [160, 2.0, 8.5, 14.7, 6.7, 0.7], [7, 10.0, 0, 0, 81, 12, 0.55, 29, 485, 0.64, 7, 52], P.fruit),
+
+  // ==================== INDIAN MEALS & SNACKS ====================
+  f('paneer-bhurji', 'Paneer Bhurji (Home-Style)', 'Paneer Bhurji', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [224, 13.8, 5.4, 16.5, 1.1, 2.4], [140, 6.5, 0.2, 0.6, 20, 340, 0.6, 22, 165, 1.8, 320, 240], P.bowl),
+  f('palak-paneer', 'Palak Paneer (Home-Style)', 'Palak Paneer', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [162, 8.6, 5.8, 11.8, 2.1, 1.9], [285, 14.0, 0.1, 0.35, 92, 235, 1.9, 46, 310, 1.2, 310, 158], P.bowl),
+  f('egg-bhurji', 'Masala Egg Bhurji', 'Anda Bhurji', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [168, 10.6, 3.8, 12.2, 0.7, 1.6], [125, 4.5, 1.6, 0.85, 36, 42, 1.1, 12, 148, 0.9, 340, 142], P.bowl),
+  f('dal-khichdi', 'Moong Dal Khichdi', 'Dal Khichdi', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [126, 4.6, 21.8, 2.2, 2.4, 0.6], [18, 1.0, 0, 0, 38, 22, 1.1, 28, 162, 0.7, 250, 84], P.plate),
+  f('curd-rice', 'South Indian Curd Rice', 'Thayir Sadam / Dahi Chawal', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [122, 3.3, 18.8, 3.6, 0.4, 2.4], [22, 1.2, 0.05, 0.18, 6, 68, 0.2, 13, 104, 0.5, 220, 68], P.plate),
+  f('sambar', 'Vegetable Sambar', 'Sambar', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [72, 3.1, 10.6, 1.9, 2.6, 2.0], [54, 7.5, 0, 0, 28, 34, 1.2, 22, 195, 0.5, 340, 56], P.bowl),
+  f('chicken-curry', 'Home-Style Chicken Curry', 'Tari Wala Murga', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [164, 18.2, 4.6, 8.1, 1.1, 1.8], [26, 4.0, 0.1, 0.25, 10, 22, 1.1, 24, 240, 1.3, 380, 165], P.bowl),
+  f('chole-masala', 'Punjabi Chole Masala', 'Chole Sabzi', 'Indian Meals & Snacks', 'India', 'IFCT Avg',
+    [148, 6.4, 20.2, 4.6, 5.4, 3.2], [24, 5.2, 0, 0, 96, 42, 2.2, 36, 245, 1.1, 360, 118], P.bowl),
+  f('makhana', 'Roasted Makhana (Fox Nuts, Plain)', 'Phool Makhana', 'Indian Meals & Snacks', 'India', 'IFCT India',
+    [347, 9.7, 76.9, 0.1, 14.5, 0.5], [0, 0, 0, 0, 18, 60, 1.4, 67, 500, 1.2, 5, 200], P.handful),
+  f('boiled-corn', 'Sweet Corn Kernels (Boiled)', 'Ubla Bhutta', 'Indian Meals & Snacks', 'India', 'IFCT India',
+    [96, 3.4, 21.0, 1.5, 2.4, 4.5], [13, 5.5, 0, 0, 23, 3, 0.45, 26, 218, 0.62, 1, 77], P.bowl),
+  f('dark-chocolate', 'Dark Chocolate (70–85% Cocoa)', 'Dark Chocolate', 'Indian Meals & Snacks', 'Global', 'USDA',
+    [598, 7.8, 45.9, 42.6, 10.9, 24.0], [2, 0, 0, 0.28, 12, 73, 11.9, 228, 715, 3.3, 20, 308], P.piece),
+  f('jaggery', 'Natural Sugarcane Jaggery', 'Desi Gud', 'Indian Meals & Snacks', 'India', 'IFCT India',
+    [383, 0.4, 95.0, 0.1, 0, 84.0], [0, 0, 0, 0, 0, 80, 11.0, 70, 1050, 0.2, 30, 40], P.tbsp),
+  f('honey', 'Raw Honey', 'Shahad', 'Indian Meals & Snacks', 'India', 'IFCT India',
+    [304, 0.3, 82.4, 0, 0.2, 82.1], [0, 0.5, 0, 0, 2, 6, 0.42, 2, 52, 0.22, 4, 4], P.tbsp)
+];
+
+// ==================== CUSTOM USER DATABASE FOODS (STRICT MACRO VALIDATION) ====================
+export function loadCustomDbFoods() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_DB_FOODS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function getAllLocalFoods() {
+  return [...loadCustomDbFoods(), ...LOCAL_FOODS];
+}
+
+export function validateAndSaveCustomDbFood(input) {
+  const name = String(input.name || '').trim();
+  const localName = String(input.localName || '').trim();
+  const category = String(input.category || '').trim();
+  const unitName = String(input.unitName || 'serving').trim().toLowerCase() || 'serving';
+  const mediumGrams = Number(input.mediumGrams);
+
+  const kcal = Number(input.kcal);
+  const protein = Number(input.protein);
+  const carbs = Number(input.carbs);
+  const fat = Number(input.fat);
+  const fiber = Number(input.fiber);
+  const sugar = input.sugar === '' || input.sugar === undefined ? 0 : Number(input.sugar);
+
+  // 1. Required text fields
+  if (name.length < 2) {
+    return { ok: false, error: 'Enter a proper food or ingredient name (at least 2 characters).' };
+  }
+  if (!FOOD_DB_CATEGORIES.includes(category)) {
+    return { ok: false, error: 'Choose a valid food category.' };
+  }
+
+  // 2. All core macros must be explicitly provided and numeric
+  const requiredMacros = [
+    ['Calories (kcal)', input.kcal, kcal],
+    ['Protein (g)', input.protein, protein],
+    ['Carbs (g)', input.carbs, carbs],
+    ['Fat (g)', input.fat, fat],
+    ['Fiber (g)', input.fiber, fiber]
+  ];
+  for (const [label, rawVal, numVal] of requiredMacros) {
+    if (rawVal === '' || rawVal === null || rawVal === undefined || !Number.isFinite(numVal)) {
+      return { ok: false, error: `${label} per 100g is required to add to the database.` };
+    }
+    if (numVal < 0) {
+      return { ok: false, error: `${label} cannot be negative.` };
+    }
+  }
+
+  if (!Number.isFinite(sugar) || sugar < 0) {
+    return { ok: false, error: 'Sugar (g) must be 0 or greater.' };
+  }
+
+  // 3. Physical nutrition law checks (per 100g)
+  if (kcal > 920) {
+    return { ok: false, error: 'Calories per 100g cannot exceed 920 kcal (pure fat is ~900 kcal/100g).' };
+  }
+  if (protein + carbs + fat > 103) {
     return {
-      unit: 'serving',
-      plural: 'servings',
-      sizes: {
-        Small: Math.max(10, Math.round(base * 0.65)),
-        Medium: Math.round(base),
-        Large: Math.round(base * 1.4)
-      }
+      ok: false,
+      error: `Protein + Carbs + Fat (${(protein + carbs + fat).toFixed(1)}g) cannot exceed 100g in a 100g food.`
+    };
+  }
+  if (fiber > carbs + 0.5) {
+    return {
+      ok: false,
+      error: `Fiber (${fiber}g) cannot exceed total Carbs (${carbs}g).`
+    };
+  }
+  if (sugar > carbs + 0.5) {
+    return {
+      ok: false,
+      error: `Sugar (${sugar}g) cannot exceed total Carbs (${carbs}g).`
     };
   }
 
-  const name = (food?.name || '').toLowerCase();
-  if (/roti|chapati|paratha|naan|tortilla|dosa|idli|slice|bread/.test(name)) {
-    return { unit: 'piece', plural: 'pieces', sizes: { Small: 35, Medium: 55, Large: 80 } };
+  // 4. Atwater calorie consistency check (4*P + 4*C + 9*F vs entered kcal)
+  const expectedKcal = protein * 4 + carbs * 4 + fat * 9;
+  const minAllowed = Math.max(0, expectedKcal - Math.max(45, expectedKcal * 0.25));
+  const maxAllowed = expectedKcal + Math.max(45, expectedKcal * 0.25);
+
+  if (kcal < minAllowed || kcal > maxAllowed) {
+    return {
+      ok: false,
+      error: `Calories (${kcal} kcal) do not match your macros (~${Math.round(expectedKcal)} kcal expected from 4P + 4C + 9F). Double-check the per-100g label.`
+    };
   }
-  if (/egg/.test(name)) {
-    return { unit: 'egg', plural: 'eggs', sizes: { Small: 42, Medium: 50, Large: 58 } };
+
+  // 5. Duplicate check
+  const all = getAllLocalFoods();
+  const duplicate = all.find((item) => item.name.toLowerCase() === name.toLowerCase());
+  if (duplicate) {
+    return { ok: false, error: `"${duplicate.name}" already exists in the food database.` };
   }
-  if (/milk|juice|lassi|shake|water|tea|coffee/.test(name)) {
-    return { unit: 'glass', plural: 'glasses', sizes: { Small: 150, Medium: 250, Large: 350 } };
+
+  const medG = Number.isFinite(mediumGrams) && mediumGrams >= 1 && mediumGrams <= 2000
+    ? Math.round(mediumGrams)
+    : 100;
+
+  const per100g = {
+    kcal: Number(kcal.toFixed(1)),
+    protein: Number(protein.toFixed(1)),
+    carbs: Number(carbs.toFixed(1)),
+    fat: Number(fat.toFixed(1)),
+    fiber: Number(fiber.toFixed(1)),
+    sugar: Number(sugar.toFixed(1)),
+    vitaminA: 0,
+    vitaminC: 0,
+    vitaminD: 0,
+    vitaminB12: 0,
+    folate: 0,
+    calcium: Math.max(0, Number(input.calcium) || 0),
+    iron: Math.max(0, Number(input.iron) || 0),
+    magnesium: 0,
+    potassium: Math.max(0, Number(input.potassium) || 0),
+    zinc: 0,
+    sodium: Math.max(0, Number(input.sodium) || 0),
+    phosphorus: 0
+  };
+
+  const entry = {
+    id: `custom-db-food-${Date.now()}`,
+    name,
+    localName: localName || name,
+    category,
+    origin: 'India',
+    source: 'Custom DB',
+    per100g,
+    portion: {
+      unit: unitName,
+      plural: unitName.endsWith('s') ? unitName : `${unitName}s`,
+      sizes: {
+        Small: Math.max(1, Math.round(medG * 0.7)),
+        Medium: medG,
+        Large: Math.round(medG * 1.35)
+      }
+    }
+  };
+
+  const list = loadCustomDbFoods();
+  list.unshift(entry);
+  try {
+    localStorage.setItem(CUSTOM_DB_FOODS_KEY, JSON.stringify(list));
+  } catch {
+    return { ok: false, error: 'Could not save to browser storage (quota full).' };
   }
-  if (/oil|ghee|butter|honey|peanut butter|sauce/.test(name)) {
-    return { unit: 'tbsp', plural: 'tbsp', sizes: { Small: 7, Medium: 14, Large: 21 } };
+
+  return { ok: true, food: entry };
+}
+
+export function deleteCustomDbFood(id) {
+  const list = loadCustomDbFoods().filter((item) => item.id !== id);
+  try {
+    localStorage.setItem(CUSTOM_DB_FOODS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore
   }
-  if (/apple|orange|mango|onion|tomato|potato|banana|pear|peach/.test(name)) {
-    return { unit: 'piece', plural: 'pieces', sizes: { Small: 90, Medium: 140, Large: 195 } };
-  }
-  return { unit: 'serving / katori', plural: 'servings', sizes: { Small: 60, Medium: 100, Large: 160 } };
+}
+
+// ==================== NUTRITION MATH & PORTION HELPERS ====================
+export function getPortionConfig(food) {
+  if (food?.portion?.sizes) return food.portion;
+  const g = food?.defaultBatchGrams || 100;
+  return {
+    unit: 'serving',
+    plural: 'servings',
+    sizes: {
+      Small: Math.max(10, Math.round(g * 0.7)),
+      Medium: g,
+      Large: Math.round(g * 1.35)
+    }
+  };
 }
 
 export function scaleNutrients(per100g, grams) {
   const factor = (Number(grams) || 0) / 100;
   const out = {};
   for (const key of Object.keys(DAILY_VALUES)) {
-    out[key] = (per100g[key] || 0) * factor;
+    out[key] = (Number(per100g?.[key]) || 0) * factor;
   }
   return out;
 }
 
-export function sumNutrients(itemsWithGrams) {
-  const total = emptyNutrients();
-  for (const item of itemsWithGrams) {
-    const scaled = scaleNutrients(item.food.per100g, item.grams);
-    for (const key of Object.keys(total)) {
-      total[key] += scaled[key];
+export function sumNutrients(items) {
+  const totals = {};
+  for (const key of Object.keys(DAILY_VALUES)) totals[key] = 0;
+
+  for (const entry of items || []) {
+    const scaled = scaleNutrients(entry.food?.per100g, entry.grams);
+    for (const key of Object.keys(totals)) {
+      totals[key] += scaled[key];
     }
   }
-  return total;
+  return totals;
 }
 
-// Converts an AI camera detected item (with absolute portion macros) into our unified per-100g food object
-export function normalizeScannedItem(raw, idx) {
-  const grams = Math.max(1, Number(raw.grams) || 100);
-  const per100g = emptyNutrients();
+export function normalizeScannedItem(raw, idx = 0) {
+  const grams = Math.max(1, Math.round(Number(raw.grams || raw.estimatedGrams || 100)));
+  const name = String(raw.name || raw.item || `Scanned Item ${idx + 1}`).trim();
+
+  // Try matching a local staple to enrich micronutrients if AI omitted them
+  const match = getAllLocalFoods().find(
+    (lf) => lf.name.toLowerCase().includes(name.toLowerCase()) ||
+            name.toLowerCase().includes(lf.name.split('(')[0].trim().toLowerCase())
+  );
+
+  const srcPer100 = raw.per100g || null;
+  const scaleBack = 100 / grams;
+  const per100g = {};
+
   for (const key of Object.keys(DAILY_VALUES)) {
-    const val = Number(raw[key]) || 0;
-    per100g[key] = (val / grams) * 100;
-  }
-  if (!per100g.kcal) {
-    per100g.kcal = per100g.protein * 4 + per100g.carbs * 4 + per100g.fat * 9;
+    if (srcPer100 && Number.isFinite(Number(srcPer100[key]))) {
+      per100g[key] = Number(srcPer100[key]);
+    } else if (Number.isFinite(Number(raw[key]))) {
+      per100g[key] = Number(raw[key]) * scaleBack;
+    } else if (key === 'kcal' && Number.isFinite(Number(raw.calories))) {
+      per100g[key] = Number(raw.calories) * scaleBack;
+    } else if (match?.per100g?.[key]) {
+      per100g[key] = match.per100g[key];
+    } else {
+      per100g[key] = 0;
+    }
   }
 
   return {
     food: {
       id: `scan-${Date.now()}-${idx}`,
-      name: raw.name || `Detected Item ${idx + 1}`,
-      localName: raw.estimatedCount || `${Math.round(grams)}g estimated`,
-      category: 'AI Scanned',
+      name,
+      localName: raw.notes || 'AI Detected',
+      category: 'Global / Live API',
       origin: 'India',
-      source: 'AI Camera Scan',
+      source: 'AI Scan',
       per100g
     },
-    grams: Math.round(grams),
-    estimatedCount: raw.estimatedCount || `${Math.round(grams)}g`
+    grams,
+    estimatedCount: raw.estimatedCount || `${grams}g`
   };
 }
 
-function parseUsdaFood(item) {
-  const n = emptyNutrients();
-  const list = item.foodNutrients || [];
-  for (const fn of list) {
-    const id = fn.nutrientId;
-    const val = Number(fn.value) || 0;
-    if (id === 1008) n.kcal = val;
-    else if (id === 1003) n.protein = val;
-    else if (id === 1005) n.carbs = val;
-    else if (id === 1004) n.fat = val;
-    else if (id === 1079) n.fiber = val;
-    else if (id === 2000) n.sugar = val;
-    else if (id === 1087) n.calcium = val;
-    else if (id === 1089) n.iron = val;
-    else if (id === 1090) n.magnesium = val;
-    else if (id === 1091) n.phosphorus = val;
-    else if (id === 1092) n.potassium = val;
-    else if (id === 1093) n.sodium = val;
-    else if (id === 1095) n.zinc = val;
-    else if (id === 1106) n.vitA = val;
-    else if (id === 1162) n.vitC = val;
-    else if (id === 1114) n.vitD = val;
-    else if (id === 1178) n.vitB12 = val;
-    else if (id === 1177) n.folate = val;
-  }
-  if (!n.kcal) {
-    n.kcal = Math.round(n.protein * 4 + n.carbs * 4 + n.fat * 9);
-  }
-  return {
-    id: `usda-${item.fdcId}`,
-    name: toTitleCase(item.description || 'Food Item'),
-    localName: item.brandOwner ? item.brandOwner : 'Global Database',
-    category: 'Global / Live API',
-    origin: 'Global',
-    source: 'USDA Global',
-    per100g: n
-  };
-}
-
-function parseOffFood(p) {
-  const nu = p.nutriments || {};
-  const n = emptyNutrients();
-  n.kcal = Number(nu['energy-kcal_100g']) || 0;
-  n.protein = Number(nu.proteins_100g) || 0;
-  n.carbs = Number(nu.carbohydrates_100g) || 0;
-  n.fat = Number(nu.fat_100g) || 0;
-  n.fiber = Number(nu.fiber_100g) || 0;
-  n.sugar = Number(nu.sugars_100g) || 0;
-  n.calcium = (Number(nu.calcium_100g) || 0) * 1000;
-  n.iron = (Number(nu.iron_100g) || 0) * 1000;
-  n.magnesium = (Number(nu.magnesium_100g) || 0) * 1000;
-  n.phosphorus = (Number(nu.phosphorus_100g) || 0) * 1000;
-  n.potassium = (Number(nu.potassium_100g) || 0) * 1000;
-  n.sodium = (Number(nu.sodium_100g) || 0) * 1000;
-  n.zinc = (Number(nu.zinc_100g) || 0) * 1000;
-  n.vitA = (Number(nu['vitamin-a_100g']) || 0) * 1_000_000;
-  n.vitC = (Number(nu['vitamin-c_100g']) || 0) * 1000;
-  n.vitD = (Number(nu['vitamin-d_100g']) || 0) * 1_000_000;
-  n.vitB12 = (Number(nu['vitamin-b12_100g']) || 0) * 1_000_000;
-  n.folate = (Number(nu['vitamin-b9_100g']) || 0) * 1_000_000;
-
-  if (!n.kcal && (n.protein || n.carbs || n.fat)) {
-    n.kcal = Math.round(n.protein * 4 + n.carbs * 4 + n.fat * 9);
-  }
-
-  const isIndia = Array.isArray(p.countries_tags) && p.countries_tags.some((t) => t.includes('india'));
-  return {
-    id: `off-${p.code || Math.random().toString(36).slice(2, 9)}`,
-    name: p.product_name.trim(),
-    localName: p.brands ? p.brands.split(',')[0].trim() : isIndia ? 'India Catalog' : 'World Catalog',
-    category: 'Global / Live API',
-    origin: isIndia ? 'India' : 'Global',
-    source: isIndia ? 'OpenFoodFacts IN' : 'OpenFoodFacts',
-    per100g: n
-  };
-}
-
-function toTitleCase(str) {
-  return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
+// ==================== LIVE GLOBAL FOOD SEARCH (OPEN FOOD FACTS) ====================
 export async function searchRemoteFoods(query, signal) {
-  const clean = query.trim().toLowerCase();
-  if (clean.length < 2) return [];
-  if (remoteCache.has(clean)) return remoteCache.get(clean);
+  const q = String(query || '').trim();
+  if (q.length < 2) return [];
 
-  const usdaUrl = `[https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&pageSize=10&query=$](https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&pageSize=10&query=$){encodeURIComponent(clean)}`;
-  const offUrl = `[https://world.openfoodfacts.org/cgi/search.pl?search_terms=$](https://world.openfoodfacts.org/cgi/search.pl?search_terms=$){encodeURIComponent(clean)}&search_simple=1&action=process&json=1&page_size=10&fields=code,product_name,brands,countries_tags,nutriments`;
+  const url =
+    `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}` +
+    `&search_simple=1&action=process&json=1&page_size=14` +
+    `&fields=code,product_name,brands,nutriments`;
 
-  const [usdaRes, offRes] = await Promise.allSettled([
-    fetch(usdaUrl, { signal }).then((r) => (r.ok ? r.json() : null)),
-    fetch(offUrl, { signal }).then((r) => (r.ok ? r.json() : null))
-  ]);
+  const res = await fetch(url, { signal });
+  if (!res.ok) return [];
+  const data = await res.json();
+  const products = Array.isArray(data?.products) ? data.products : [];
 
-  const combined = [];
-  const seen = new Set();
+  const mapped = [];
+  for (const p of products) {
+    const nm = String(p.product_name || '').trim();
+    const nu = p.nutriments || {};
+    const kcal = Number(nu['energy-kcal_100g'] ?? nu['energy-kcal'] ?? 0);
+    if (!nm || !Number.isFinite(kcal) || kcal <= 0) continue;
 
-  if (usdaRes.status === 'fulfilled' && Array.isArray(usdaRes.value?.foods)) {
-    for (const f of usdaRes.value.foods) {
-      const parsed = parseUsdaFood(f);
-      const key = parsed.name.toLowerCase().slice(0, 32);
-      if (!seen.has(key) && (parsed.per100g.kcal > 0 || parsed.per100g.protein > 0)) {
-        seen.add(key);
-        combined.push(parsed);
+    const brand = String(p.brands || '').split(',')[0].trim();
+    mapped.push({
+      id: `off-${p.code || Math.random().toString(36).slice(2, 8)}`,
+      name: brand ? `${nm} (${brand})` : nm,
+      localName: brand || 'Global Packaged / Whole Food',
+      category: 'Global / Live API',
+      origin: 'Global',
+      source: 'Open Food Facts',
+      per100g: {
+        kcal,
+        protein: Number(nu.proteins_100g) || 0,
+        carbs: Number(nu.carbohydrates_100g) || 0,
+        fat: Number(nu.fat_100g) || 0,
+        fiber: Number(nu.fiber_100g) || 0,
+        sugar: Number(nu.sugars_100g) || 0,
+        vitaminA: (Number(nu['vitamin-a_100g']) || 0) * 1e6,
+        vitaminC: (Number(nu['vitamin-c_100g']) || 0) * 1000,
+        vitaminD: (Number(nu['vitamin-d_100g']) || 0) * 1e6,
+        vitaminB12: (Number(nu['vitamin-b12_100g']) || 0) * 1e6,
+        folate: (Number(nu['vitamin-b9_100g']) || 0) * 1e6,
+        calcium: (Number(nu.calcium_100g) || 0) * 1000,
+        iron: (Number(nu.iron_100g) || 0) * 1000,
+        magnesium: (Number(nu.magnesium_100g) || 0) * 1000,
+        potassium: (Number(nu.potassium_100g) || 0) * 1000,
+        zinc: (Number(nu.zinc_100g) || 0) * 1000,
+        sodium: (Number(nu.sodium_100g) || 0) * 1000,
+        phosphorus: (Number(nu.phosphorus_100g) || 0) * 1000
       }
-    }
+    });
   }
 
-  if (offRes.status === 'fulfilled' && Array.isArray(offRes.value?.products)) {
-    for (const p of offRes.value.products) {
-      if (!p?.product_name) continue;
-      const parsed = parseOffFood(p);
-      const key = parsed.name.toLowerCase().slice(0, 32);
-      if (!seen.has(key) && (parsed.per100g.kcal > 0 || parsed.per100g.protein > 0)) {
-        seen.add(key);
-        combined.push(parsed);
-      }
-    }
-  }
-
-  remoteCache.set(clean, combined);
-  return combined;
+  return mapped;
 }

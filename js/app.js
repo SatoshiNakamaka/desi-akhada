@@ -1,9 +1,18 @@
-import { EXERCISES } from './exercises.js';
+import {
+  EXERCISE_CATEGORIES,
+  TRACKING_PROFILES,
+  getAllExercises,
+  validateAndSaveCustomExercise,
+  deleteCustomExercise
+} from './exercises.js';
 import { PoseTracker } from './pose.js';
 import {
-  LOCAL_FOODS,
+  FOOD_DB_CATEGORIES,
   DAILY_VALUES,
   MICRO_META,
+  getAllLocalFoods,
+  validateAndSaveCustomDbFood,
+  deleteCustomDbFood,
   getPortionConfig,
   scaleNutrients,
   sumNutrients,
@@ -21,6 +30,14 @@ import { initLogs } from './logs.js';
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
 const GEMINI_KEY_STORAGE = 'desi_akhada_gemini_key_v1';
 const PROFILE_KEY = 'desi_akhada_profile_v1';
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 const els = {
   // Realm Switcher & Header
@@ -45,6 +62,43 @@ const els = {
   openCalendarBtn: document.getElementById('openCalendarBtn'),
   switchExInStudioBtn: document.getElementById('switchExInStudioBtn'),
   builderAddMoreBtn: document.getElementById('builderAddMoreBtn'),
+
+  // Custom Exercise DB Form
+  toggleCustomExFormBtn: document.getElementById('toggleCustomExFormBtn'),
+  customExFormWrap: document.getElementById('customExFormWrap'),
+  cancelCustomExBtn: document.getElementById('cancelCustomExBtn'),
+  customExForm: document.getElementById('customExForm'),
+  cxEnglishName: document.getElementById('cxEnglishName'),
+  cxAkhadaName: document.getElementById('cxAkhadaName'),
+  cxCategory: document.getElementById('cxCategory'),
+  cxAngle: document.getElementById('cxAngle'),
+  cxMode: document.getElementById('cxMode'),
+  cxDefaultReps: document.getElementById('cxDefaultReps'),
+  cxTrackingType: document.getElementById('cxTrackingType'),
+  cxCue: document.getElementById('cxCue'),
+  customExMsg: document.getElementById('customExMsg'),
+
+  // Custom Food DB Form
+  toggleCustomFoodDbBtn: document.getElementById('toggleCustomFoodDbBtn'),
+  customFoodDbWrap: document.getElementById('customFoodDbWrap'),
+  cancelCustomFoodDbBtn: document.getElementById('cancelCustomFoodDbBtn'),
+  customFoodDbForm: document.getElementById('customFoodDbForm'),
+  cfName: document.getElementById('cfName'),
+  cfLocalName: document.getElementById('cfLocalName'),
+  cfCategory: document.getElementById('cfCategory'),
+  cfKcal: document.getElementById('cfKcal'),
+  cfProtein: document.getElementById('cfProtein'),
+  cfCarbs: document.getElementById('cfCarbs'),
+  cfFat: document.getElementById('cfFat'),
+  cfFiber: document.getElementById('cfFiber'),
+  cfSugar: document.getElementById('cfSugar'),
+  cfUnitName: document.getElementById('cfUnitName'),
+  cfMediumGrams: document.getElementById('cfMediumGrams'),
+  cfCalcium: document.getElementById('cfCalcium'),
+  cfIron: document.getElementById('cfIron'),
+  cfPotassium: document.getElementById('cfPotassium'),
+  cfSodium: document.getElementById('cfSodium'),
+  customFoodDbMsg: document.getElementById('customFoodDbMsg'),
 
   // Vyayam Picker & Studio
   search: document.getElementById('searchInput'),
@@ -152,7 +206,7 @@ const state = {
   realm: 'vyayam',
   category: 'All',
   search: '',
-  selected: EXERCISES[0],
+  selected: getAllExercises()[0],
   currentSet: 1,
   currentRep: 0,
   restTimerId: null,
@@ -165,7 +219,7 @@ const state = {
   foodCategory: 'All',
   foodSearch: '',
   remoteFoods: [],
-  selectedFood: LOCAL_FOODS[0],
+  selectedFood: getAllLocalFoods()[0],
   unitMode: 'grams',
   selectedGrams: 100,
   selectedCount: 1,
@@ -211,6 +265,25 @@ function syncGreetingFromProfile() {
   }
 }
 
+function syncExerciseDatalist() {
+  const datalist = document.getElementById('vyExDatalist');
+  if (!datalist) return;
+  datalist.innerHTML = '';
+  for (const ex of getAllExercises()) {
+    const opt = document.createElement('option');
+    opt.value = `${ex.englishName} (${ex.akhadaName})`;
+    datalist.appendChild(opt);
+  }
+}
+
+function showFormFeedback(el, text, isError = false) {
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+  el.classList.toggle('is-error', isError);
+  el.classList.toggle('is-success', !isError && Boolean(text));
+}
+
 // ==================== FOCUS SHEET MANAGER ====================
 let activeSheetId = null;
 
@@ -252,7 +325,6 @@ function closeAllSheets() {
   });
 }
 
-// Backdrop & Close-Button listeners for all Focus Sheets
 document.querySelectorAll('.sheet-backdrop').forEach((backdrop) => {
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop) closeSheet(backdrop.id);
@@ -357,6 +429,143 @@ function switchRealm(target, clickEvent = null) {
 els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
 els.modeAharBtn.addEventListener('click', (e) => switchRealm('ahar', e));
 
+// ==================== CUSTOM EXERCISE DB FORM ====================
+function initCustomExerciseForm() {
+  if (els.cxCategory) {
+    els.cxCategory.innerHTML = EXERCISE_CATEGORIES
+      .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
+      .join('');
+  }
+  if (els.cxTrackingType) {
+    els.cxTrackingType.innerHTML = Object.entries(TRACKING_PROFILES)
+      .map(([key, cfg]) => `<option value="${esc(key)}">${esc(cfg.label)}</option>`)
+      .join('');
+  }
+
+  els.toggleCustomExFormBtn?.addEventListener('click', () => {
+    const willOpen = els.customExFormWrap.hidden;
+    els.customExFormWrap.hidden = !willOpen;
+    showFormFeedback(els.customExMsg, '');
+    if (willOpen) els.cxEnglishName?.focus();
+  });
+
+  els.cancelCustomExBtn?.addEventListener('click', () => {
+    els.customExFormWrap.hidden = true;
+    showFormFeedback(els.customExMsg, '');
+  });
+
+  els.customExForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const res = validateAndSaveCustomExercise({
+      englishName: els.cxEnglishName.value,
+      akhadaName: els.cxAkhadaName.value,
+      category: els.cxCategory.value,
+      cameraAngle: els.cxAngle.value,
+      mode: els.cxMode.value,
+      defaultReps: els.cxDefaultReps.value,
+      trackingType: els.cxTrackingType.value,
+      cue: els.cxCue.value
+    });
+
+    if (!res.ok) {
+      showFormFeedback(els.customExMsg, res.error, true);
+      return;
+    }
+
+    showFormFeedback(
+      els.customExMsg,
+      `Added "${res.exercise.englishName}" (${res.exercise.akhadaName}) to the Vyayam database.`,
+      false
+    );
+    els.customExForm.reset();
+    els.cxDefaultReps.value = '10';
+    state.category = 'All';
+    state.search = '';
+    if (els.search) els.search.value = '';
+
+    syncExerciseDatalist();
+    renderFilters();
+    selectExercise(res.exercise, false);
+
+    setTimeout(() => {
+      els.customExFormWrap.hidden = true;
+      showFormFeedback(els.customExMsg, '');
+    }, 1100);
+  });
+}
+
+// ==================== CUSTOM FOOD DB FORM (STRICT MACRO VALIDATION) ====================
+function initCustomFoodDbForm() {
+  if (els.cfCategory) {
+    els.cfCategory.innerHTML = FOOD_DB_CATEGORIES
+      .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
+      .join('');
+  }
+
+  els.toggleCustomFoodDbBtn?.addEventListener('click', () => {
+    const willOpen = els.customFoodDbWrap.hidden;
+    els.customFoodDbWrap.hidden = !willOpen;
+    showFormFeedback(els.customFoodDbMsg, '');
+    if (willOpen) els.cfName?.focus();
+  });
+
+  els.cancelCustomFoodDbBtn?.addEventListener('click', () => {
+    els.customFoodDbWrap.hidden = true;
+    showFormFeedback(els.customFoodDbMsg, '');
+  });
+
+  els.customFoodDbForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const res = validateAndSaveCustomDbFood({
+      name: els.cfName.value,
+      localName: els.cfLocalName.value,
+      category: els.cfCategory.value,
+      kcal: els.cfKcal.value,
+      protein: els.cfProtein.value,
+      carbs: els.cfCarbs.value,
+      fat: els.cfFat.value,
+      fiber: els.cfFiber.value,
+      sugar: els.cfSugar.value,
+      unitName: els.cfUnitName.value,
+      mediumGrams: els.cfMediumGrams.value,
+      calcium: els.cfCalcium.value,
+      iron: els.cfIron.value,
+      potassium: els.cfPotassium.value,
+      sodium: els.cfSodium.value
+    });
+
+    if (!res.ok) {
+      showFormFeedback(els.customFoodDbMsg, res.error, true);
+      return;
+    }
+
+    showFormFeedback(
+      els.customFoodDbMsg,
+      `Validated & added "${res.food.name}" to the Ahar food database.`,
+      false
+    );
+    els.customFoodDbForm.reset();
+    els.cfUnitName.value = 'serving';
+    els.cfMediumGrams.value = '100';
+
+    state.foodCategory = 'All';
+    state.foodSearch = '';
+    if (els.foodSearchInput) els.foodSearchInput.value = '';
+    state.selectedFood = res.food;
+    state.unitMode = 'grams';
+    state.selectedGrams = 100;
+
+    renderFoodFilters();
+    renderFoodResults();
+    renderFoodInspector();
+
+    setTimeout(() => {
+      els.customFoodDbWrap.hidden = true;
+      showFormFeedback(els.customFoodDbMsg, '');
+    }, 1100);
+  });
+}
+
 // ==================== VYAYAM (WORKOUT & POSE STUDIO) ====================
 function speak(text, force = false) {
   if (!els.voiceToggle.checked || !('speechSynthesis' in window)) return;
@@ -395,6 +604,7 @@ function updateHUD() {
 }
 
 function selectExercise(ex, openStudio = false) {
+  if (!ex) return;
   state.selected = ex;
   els.angleBadge.textContent =
     ex.cameraAngle === 'side' ? 'Side Camera View' : 'Front Camera View';
@@ -502,11 +712,12 @@ function handlePoseFrame({ angle, isGoodForm, feedback, repIncrement, holdSecond
 
 function renderQuickStartExercises() {
   if (!els.vyQuickStartRow) return;
-  const pinnedIds = ['squat', 'pushup', 'bicep-curl', 'plank'];
+  const all = getAllExercises();
+  const pinnedIds = ['baithak', 'sadharan-dand', 'bicep-curl', 'plank'];
   const picks = pinnedIds
-    .map((id) => EXERCISES.find((e) => e.id === id))
+    .map((id) => all.find((e) => e.id === id))
     .filter(Boolean);
-  const list = picks.length === 4 ? picks : EXERCISES.slice(0, 4);
+  const list = picks.length === 4 ? picks : all.slice(0, 4);
 
   els.vyQuickStartRow.innerHTML = '';
   for (const ex of list) {
@@ -515,11 +726,11 @@ function renderQuickStartExercises() {
     btn.className = 'qs-card';
     btn.innerHTML = `
       <div class="qs-card-top">
-        <span>${ex.category}</span>
-        <span>${ex.cameraAngle}</span>
+        <span>${esc(ex.category)}</span>
+        <span>${esc(ex.cameraAngle)}</span>
       </div>
-      <strong>${ex.englishName}</strong>
-      <small>${ex.akhadaName}</small>
+      <strong>${esc(ex.englishName)}</strong>
+      <small>${esc(ex.akhadaName)}</small>
     `;
     btn.addEventListener('click', () => selectExercise(ex, true));
     els.vyQuickStartRow.appendChild(btn);
@@ -527,10 +738,11 @@ function renderQuickStartExercises() {
 }
 
 function renderFilters() {
-  const categories = ['All', ...new Set(EXERCISES.map((e) => e.category))];
+  const categories = ['All', ...EXERCISE_CATEGORIES, 'Custom DB'];
   els.filterRow.innerHTML = '';
   for (const cat of categories) {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = `chip ${state.category === cat ? 'active' : ''}`;
     btn.textContent = cat;
     btn.addEventListener('click', () => {
@@ -544,8 +756,14 @@ function renderFilters() {
 
 function renderCatalog() {
   const q = state.search.trim().toLowerCase();
-  const filtered = EXERCISES.filter((ex) => {
-    const matchesCat = state.category === 'All' || ex.category === state.category;
+  const pool = getAllExercises();
+
+  const filtered = pool.filter((ex) => {
+    const matchesCat =
+      state.category === 'All' ||
+      (state.category === 'Custom DB' && ex.source === 'Custom DB') ||
+      ex.category === state.category;
+
     const matchesSearch =
       !q ||
       ex.englishName.toLowerCase().includes(q) ||
@@ -555,19 +773,59 @@ function renderCatalog() {
   });
 
   els.grid.innerHTML = '';
+  if (!filtered.length) {
+    els.grid.innerHTML = `<p class="muted" style="grid-column:1 / -1;">No matching exercises found. Use <strong>+ Add Exercise</strong> above to add one to the database.</p>`;
+    return;
+  }
+
   for (const ex of filtered) {
-    const card = document.createElement('button');
-    card.className = `ex-card ${state.selected.id === ex.id ? 'selected' : ''}`;
+    const isCustom = ex.source === 'Custom DB';
+    const card = document.createElement('div');
+    card.className = `ex-card ${state.selected?.id === ex.id ? 'selected' : ''}`;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
     card.innerHTML = `
       <div class="ex-meta">
-        <span class="ex-cat">${ex.category}</span>
-        <span class="ex-view">${ex.cameraAngle} view</span>
+        <span class="ex-cat">${esc(ex.category)}</span>
+        <span class="ex-view">${esc(ex.cameraAngle)} view</span>
       </div>
-      <h3>${ex.englishName}</h3>
-      <p class="ex-akhada">${ex.akhadaName}</p>
-      <p class="ex-desc">${ex.cue}</p>
+      <h3>${esc(ex.englishName)}</h3>
+      <p class="ex-akhada">${esc(ex.akhadaName)}</p>
+      <p class="ex-desc">${esc(ex.cue)}</p>
+      ${
+        isCustom
+          ? `<div class="ex-card-foot">
+              <span class="custom-db-badge">Custom DB</span>
+              <button type="button" class="custom-del-link" data-del-ex="${esc(ex.id)}">Delete</button>
+            </div>`
+          : ''
+      }
     `;
-    card.addEventListener('click', () => selectExercise(ex, true));
+
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del-ex]')) return;
+      selectExercise(ex, true);
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectExercise(ex, true);
+      }
+    });
+
+    const delBtn = card.querySelector('[data-del-ex]');
+    if (delBtn) {
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteCustomExercise(ex.id);
+        if (state.selected?.id === ex.id) {
+          state.selected = getAllExercises()[0];
+        }
+        syncExerciseDatalist();
+        renderCatalog();
+      });
+    }
+
     els.grid.appendChild(card);
   }
 }
@@ -686,7 +944,7 @@ async function runAiFoodAnalysis(base64Frames, isMultiAngle) {
   els.hoverUpgradeBanner.hidden = true;
   els.foodAnalyzeOverlay.hidden = false;
   els.foodAnalyzeText.textContent = isMultiAngle
-    ? 'Triangulating 3D portion depth across 4 hover angles...'
+    ? 'Triangulating 3D portion depth across hover angles...'
     : 'Detecting foods & estimating portion calories...';
 
   try {
@@ -750,7 +1008,7 @@ async function startHover3DScan() {
 
     els.hoverRingFill.classList.add('captured');
     els.hoverHudTitle.textContent = 'Food details captured!';
-    els.hoverHudSub.textContent = '3D multi-angle data locked — calculating exact portions...';
+    els.hoverHudSub.textContent = '3D multi-angle data locked — calculating portions...';
 
     await new Promise((r) => setTimeout(r, 450));
     els.hoverHudOverlay.hidden = true;
@@ -785,13 +1043,13 @@ function renderScanResults() {
     row.className = 'builder-row';
     row.innerHTML = `
       <div>
-        <strong>${entry.food.name}</strong>
+        <strong>${esc(entry.food.name)}</strong>
         <div class="muted" style="font-size:0.84rem;">
-          Est: ${entry.estimatedCount} • ${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g
+          Est: ${esc(entry.estimatedCount)} • ${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g
         </div>
       </div>
       <div class="builder-row-controls">
-        <input type="number" min="1" max="5000" value="${entry.grams}" aria-label="Edit grams for ${entry.food.name}" />
+        <input type="number" min="1" max="5000" value="${entry.grams}" aria-label="Edit grams for ${esc(entry.food.name)}" />
         <span class="muted">g</span>
         <button type="button" class="btn btn-ghost btn-sm">Remove</button>
       </div>
@@ -864,22 +1122,21 @@ els.saveScanAsFoodBtn.addEventListener('click', () => {
 const FOOD_CATEGORIES = [
   'All',
   'Indian Staples',
-  'Protein',
-  'Grains & Millets',
-  'Dairy & Fats',
-  'Fruits & Veg',
+  ...FOOD_DB_CATEGORIES,
   'Global / Live API',
+  'Custom DB',
   'Saved Foods'
 ];
 
 function getAllCatalogFoods() {
-  return [...state.savedFoods, ...LOCAL_FOODS, ...state.remoteFoods];
+  return [...state.savedFoods, ...getAllLocalFoods(), ...state.remoteFoods];
 }
 
 function renderFoodFilters() {
   els.foodFilterRow.innerHTML = '';
   for (const cat of FOOD_CATEGORIES) {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = `chip ${state.foodCategory === cat ? 'active' : ''}`;
     btn.textContent = cat;
     btn.addEventListener('click', () => {
@@ -899,6 +1156,7 @@ function renderFoodResults() {
     const matchesCat =
       state.foodCategory === 'All' ||
       (state.foodCategory === 'Indian Staples' && item.origin === 'India') ||
+      (state.foodCategory === 'Custom DB' && item.source === 'Custom DB') ||
       (state.foodCategory === 'Saved Foods' && item.source === 'Custom Saved') ||
       item.category === state.foodCategory;
 
@@ -913,27 +1171,39 @@ function renderFoodResults() {
 
   els.foodResultsList.innerHTML = '';
   if (!filtered.length) {
-    els.foodResultsList.innerHTML = `<p class="muted" style="padding:12px;">No matching foods yet. Try another keyword or switch category to <strong>All</strong>.</p>`;
+    els.foodResultsList.innerHTML = `<p class="muted" style="padding:12px;">No matching foods found. Try another keyword or click <strong>+ Add Food to DB</strong> above.</p>`;
     return;
   }
 
   for (const food of filtered) {
     const p = food.per100g;
     const portion = getPortionConfig(food);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `food-item-btn ${state.selectedFood?.id === food.id ? 'selected' : ''}`;
-    btn.innerHTML = `
+    const isCustomDb = food.source === 'Custom DB';
+
+    const itemEl = document.createElement('div');
+    itemEl.className = `food-item-btn ${state.selectedFood?.id === food.id ? 'selected' : ''}`;
+    itemEl.setAttribute('role', 'button');
+    itemEl.setAttribute('tabindex', '0');
+    itemEl.innerHTML = `
       <div class="food-item-top">
-        <span>${food.source}</span>
+        <span>${esc(food.source)}</span>
         <span>${Math.round(p.kcal)} kcal / 100g</span>
       </div>
-      <strong>${food.name}</strong>
+      <strong>${esc(food.name)}</strong>
       <div class="food-item-macros">
-        P: ${p.protein.toFixed(1)}g • C: ${p.carbs.toFixed(1)}g • F: ${p.fat.toFixed(1)}g • 1 med ${portion.unit} ≈ ${portion.sizes.Medium}g
+        P: ${p.protein.toFixed(1)}g • C: ${p.carbs.toFixed(1)}g • F: ${p.fat.toFixed(1)}g • 1 med ${esc(portion.unit)} ≈ ${portion.sizes.Medium}g
       </div>
+      ${
+        isCustomDb
+          ? `<div class="food-item-foot">
+              <span class="custom-db-badge">Custom DB</span>
+              <button type="button" class="custom-del-link" data-del-food="${esc(food.id)}">Delete</button>
+            </div>`
+          : ''
+      }
     `;
-    btn.addEventListener('click', () => {
+
+    const selectThis = () => {
       state.selectedFood = food;
       if (state.unitMode === 'count') {
         state.selectedCount = 1;
@@ -942,8 +1212,33 @@ function renderFoodResults() {
       }
       renderFoodResults();
       renderFoodInspector();
+    };
+
+    itemEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del-food]')) return;
+      selectThis();
     });
-    els.foodResultsList.appendChild(btn);
+    itemEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectThis();
+      }
+    });
+
+    const delBtn = itemEl.querySelector('[data-del-food]');
+    if (delBtn) {
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteCustomDbFood(food.id);
+        if (state.selectedFood?.id === food.id) {
+          state.selectedFood = getAllLocalFoods()[0];
+        }
+        renderFoodResults();
+        renderFoodInspector();
+      });
+    }
+
+    els.foodResultsList.appendChild(itemEl);
   }
 }
 
@@ -1079,7 +1374,7 @@ els.sizeChipsRow.addEventListener('click', (e) => {
   renderFoodInspector();
 });
 
-// Live debounced API search (USDA + Open Food Facts)
+// Live debounced API search (Open Food Facts)
 let searchDebounceId = null;
 let activeSearchController = null;
 
@@ -1091,7 +1386,7 @@ els.foodSearchInput.addEventListener('input', (e) => {
   const q = state.foodSearch.trim();
   if (q.length < 2) {
     els.aharSearchStatus.textContent =
-      'Indian & global staples loaded — type to search live worldwide databases.';
+      'Indian & global staples ready — type to search live worldwide databases.';
     return;
   }
 
@@ -1105,7 +1400,7 @@ els.foodSearchInput.addEventListener('input', (e) => {
       state.remoteFoods = liveResults;
       renderFoodResults();
       els.aharSearchStatus.textContent = liveResults.length
-        ? `Loaded ${liveResults.length} live global/Indian matches alongside local staples.`
+        ? 'Live global & Indian matches loaded alongside local staples.'
         : 'Showing matching local Indian & global staples.';
     } catch (err) {
       if (err.name !== 'AbortError') {
@@ -1151,13 +1446,13 @@ function renderBuilder() {
     row.className = 'builder-row';
     row.innerHTML = `
       <div>
-        <strong>${entry.food.name}</strong>
+        <strong>${esc(entry.food.name)}</strong>
         <div class="muted" style="font-size:0.84rem;">
           ${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g
         </div>
       </div>
       <div class="builder-row-controls">
-        <input type="number" min="1" max="5000" value="${entry.grams}" aria-label="Grams for ${entry.food.name}" />
+        <input type="number" min="1" max="5000" value="${entry.grams}" aria-label="Grams for ${esc(entry.food.name)}" />
         <span class="muted">g</span>
         <button type="button" class="btn btn-ghost btn-sm">Remove</button>
       </div>
@@ -1186,8 +1481,7 @@ function renderBuilder() {
 }
 
 function saveItemsAsCustomFood(items, customName) {
-  const dishName =
-    (customName || '').trim() || `Custom Akhada Meal (${items.length} items)`;
+  const dishName = (customName || '').trim() || 'Custom Akhada Meal';
   const totalGrams = items.reduce((acc, i) => acc + i.grams, 0);
   const batchTotals = sumNutrients(items);
 
@@ -1234,7 +1528,7 @@ els.saveCustomFoodBtn.addEventListener('click', () => {
 function renderSavedFoods() {
   els.savedFoodsGrid.innerHTML = '';
   if (!state.savedFoods.length) {
-    els.savedFoodsGrid.innerHTML = `<p class="muted">No saved custom foods yet. Combine ingredients above or scan a plate to save it here.</p>`;
+    els.savedFoodsGrid.innerHTML = `<p class="muted">No saved custom dishes yet. Combine ingredients above or scan a plate to save it here.</p>`;
     return;
   }
 
@@ -1248,9 +1542,9 @@ function renderSavedFoods() {
         <span class="ex-cat">Saved Dish</span>
         <span class="ex-view">${batchG}g serving</span>
       </div>
-      <h3>${food.name}</h3>
+      <h3>${esc(food.name)}</h3>
       <p class="ex-akhada">${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g</p>
-      <p class="ex-desc">${food.localName}</p>
+      <p class="ex-desc">${esc(food.localName)}</p>
       <div class="saved-card-actions">
         <button type="button" class="btn btn-primary btn-sm inspect-saved-btn">Inspect / Log</button>
         <button type="button" class="btn btn-ghost btn-sm delete-saved-btn">Delete</button>
@@ -1300,9 +1594,11 @@ window.addEventListener(
 );
 
 // ==================== BOOTSTRAP ====================
+initCustomExerciseForm();
+initCustomFoodDbForm();
 renderQuickStartExercises();
 renderFilters();
-selectExercise(EXERCISES[0], false);
+selectExercise(state.selected, false);
 renderFoodFilters();
 renderFoodResults();
 renderFoodInspector();
@@ -1315,13 +1611,14 @@ syncGreetingFromProfile();
 const logsApi = initLogs({
   getState: () => state,
   getTargets,
-  exercises: EXERCISES,
+  exercises: getAllExercises(),
   onSwitchRealm: (target) => switchRealm(target),
   openSheet,
   closeSheet
 });
 
-// Keep "Namaste, [Name]" and Calorie/Protein bars synced immediately when Profile is saved
+syncExerciseDatalist();
+
 document.getElementById('sbProfileForm')?.addEventListener('submit', () => {
   setTimeout(() => {
     syncGreetingFromProfile();

@@ -84,7 +84,6 @@
 
   <!-- Rich Subtle Desi Akhada Background Vectors (auto-paused during camera) -->
   <div class="akhada-bg" id="akhadaBg" aria-hidden="true">
-    <!-- Subtle Saffron Mandala Halo -->
     <svg class="bg-mandala" viewBox="0 0 400 400" fill="none">
       <circle cx="200" cy="200" r="176" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 10" />
       <circle cx="200" cy="200" r="134" stroke="currentColor" stroke-width="1.4" />
@@ -101,13 +100,11 @@
       </g>
     </svg>
 
-    <!-- Traditional Akhada Toran Arch -->
     <svg class="bg-arch" viewBox="0 0 800 400" fill="none">
       <path d="M40 400 V190 C40 90 200 70 400 20 C600 70 760 90 760 190 V400" stroke="currentColor" stroke-width="2" />
       <path d="M90 400 V210 C90 125 225 105 400 62 C575 105 710 125 710 210 V400" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 8" />
     </svg>
 
-    <!-- Carved Gada (Mace) -->
     <svg class="bg-element bg-gada" viewBox="0 0 180 420" fill="none">
       <rect x="82" y="18" width="16" height="240" rx="8" fill="currentColor" />
       <rect x="74" y="14" width="32" height="14" rx="7" fill="currentColor" />
@@ -115,7 +112,6 @@
       <path d="M42 292 Q90 318 138 292 M34 320 Q90 346 146 320 M46 348 Q90 370 134 348" stroke="#FFF7ED" stroke-width="4" stroke-linecap="round" opacity="0.55" />
     </svg>
 
-    <!-- Crossed Mugdar Pair -->
     <svg class="bg-element bg-mugdar" viewBox="0 0 220 360" fill="none">
       <g transform="rotate(-14 75 180)">
         <circle cx="75" cy="40" r="14" fill="currentColor" />
@@ -129,7 +125,6 @@
       </g>
     </svg>
 
-    <!-- Minimal Lotus Crest (Bottom-Right) -->
     <svg class="bg-element bg-lotus" viewBox="0 0 220 140" fill="none">
       <path d="M110 18 C126 52, 128 92, 110 124 C92 92, 94 52, 110 18 Z" fill="currentColor" />
       <path d="M110 124 C74 106, 56 76, 62 42 C84 58, 98 86, 110 124 Z" fill="currentColor" opacity="0.8" />
@@ -138,7 +133,6 @@
       <path d="M110 124 C160 124, 192 104, 202 76 C172 80, 138 96, 110 124 Z" fill="currentColor" opacity="0.55" />
     </svg>
 
-    <!-- Floating Kesariya & Haldi Dust Motes -->
     <span class="mote m1"></span>
     <span class="mote m2"></span>
     <span class="mote m3"></span>
@@ -155,7 +149,6 @@
         <span>Desi <strong>Akhada</strong></span>
       </a>
 
-      <!-- Vyayam <-> Ahar Kinetic Switcher -->
       <div class="realm-switch" role="tablist" aria-label="Switch between Vyayam and Ahar">
         <span class="realm-thumb" id="realmThumb"></span>
         <button type="button" class="realm-btn active" id="modeVyayamBtn" data-target="vyayam" role="tab" aria-selected="true">
@@ -205,7 +198,6 @@
   <!-- ==================== VIEW 1: VYAYAM TODAY DASHBOARD ==================== -->
   <main id="vyayamView" class="realm-view active-view">
     <section class="dash-section container">
-      <!-- Today's Training Status Card -->
       <div class="today-card vyayam-status-card">
         <div class="today-card-head">
           <div>
@@ -223,16 +215,14 @@
         </div>
       </div>
 
-      <!-- Quick-Start 4 Pinned Exercises -->
       <div class="dash-sub-block">
         <div class="dash-sub-head">
           <h3>Quick Start</h3>
-          <button type="button" class="text-action-btn" id="browseAllExBtn">All 12 Exercises ›</button>
+          <button type="button" class="text-action-btn" id="browseAllExBtn">Browse Exercises ›</button>
         </div>
         <div class="quick-start-grid" id="vyQuickStartRow"></div>
       </div>
 
-      <!-- Today's Logged Workouts Feed -->
       <div class="today-card feed-card">
         <div class="dash-sub-head">
           <h3 id="vyFeedDateLabel">Logged Today</h3>
@@ -246,7 +236,6 @@
   <!-- ==================== VIEW 2: AHAR TODAY DASHBOARD ==================== -->
   <main id="aharView" class="realm-view" hidden>
     <section class="dash-section container">
-      <!-- Today's Nutrition Status Card -->
       <div class="today-card ahar-status-card">
         <div class="today-card-head">
           <div>
@@ -266,7 +255,6 @@
         </div>
       </div>
 
-      <!-- Today's 4 Meal Slots Feed -->
       <div class="today-card feed-card">
         <div class="dash-sub-head">
           <h3 id="ahFeedDateLabel">Today's Meals</h3>
@@ -281,17 +269,77 @@
     <p>Desi Akhada • Vyayam AI Pose Coach &amp; Ahar Nutrition Lab</p>
   </footer>
 
-  <!-- ==================== FOCUS SHEET 1: EXERCISE PICKER ==================== -->
+  <!-- ==================== FOCUS SHEET 1: EXERCISE PICKER + CUSTOM DB ADD ==================== -->
   <div class="sheet-backdrop" id="exercisePickerSheet" aria-hidden="true">
-    <div class="focus-sheet" role="dialog" aria-modal="true" aria-label="Choose Exercise">
+    <div class="focus-sheet sheet-wide" role="dialog" aria-modal="true" aria-label="Choose Exercise">
       <div class="sheet-head">
         <div>
           <span class="angle-badge">Vyayam Library</span>
           <h2 class="sheet-title">Choose Exercise</h2>
         </div>
-        <button type="button" class="sb-close-btn" data-close-sheet aria-label="Close">✕</button>
+        <div class="sheet-head-actions">
+          <button type="button" class="btn btn-haldi btn-sm" id="toggleCustomExFormBtn">+ Add Exercise</button>
+          <button type="button" class="sb-close-btn" data-close-sheet aria-label="Close">✕</button>
+        </div>
       </div>
       <div class="sheet-body">
+        <!-- Validated Custom Exercise Form -->
+        <div class="custom-db-panel" id="customExFormWrap" hidden>
+          <div class="custom-db-head">
+            <div>
+              <strong>Add Custom Exercise to Database</strong>
+              <small class="muted">Provide both English and Hindi / Akhada names plus a clear form cue.</small>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="cancelCustomExBtn">Close Form</button>
+          </div>
+          <form id="customExForm" class="custom-db-form" novalidate>
+            <div class="custom-db-grid">
+              <label>
+                <span>English Name *</span>
+                <input type="text" id="cxEnglishName" placeholder="e.g., Weighted Chin-Up" required />
+              </label>
+              <label>
+                <span>Hindi / Akhada Translation *</span>
+                <input type="text" id="cxAkhadaName" placeholder="e.g., Bhaar-Yukt Urdhva Akarshan" required />
+              </label>
+              <label>
+                <span>Category *</span>
+                <select id="cxCategory"></select>
+              </label>
+              <label>
+                <span>Camera Angle *</span>
+                <select id="cxAngle">
+                  <option value="side">Side View</option>
+                  <option value="front">Front View</option>
+                </select>
+              </label>
+              <label>
+                <span>Tracking Mode *</span>
+                <select id="cxMode">
+                  <option value="reps">Reps</option>
+                  <option value="hold">Hold (Seconds)</option>
+                </select>
+              </label>
+              <label>
+                <span>Default Reps / Sec *</span>
+                <input type="number" id="cxDefaultReps" min="1" max="300" value="10" required />
+              </label>
+              <label class="custom-span-2">
+                <span>AI Pose Movement Profile *</span>
+                <select id="cxTrackingType"></select>
+              </label>
+              <label class="custom-span-full">
+                <span>Form Cue / Technique Instruction *</span>
+                <input type="text" id="cxCue" placeholder="e.g., Pull elbows straight down toward ribs without swinging hips." required />
+              </label>
+            </div>
+            <p class="custom-db-msg" id="customExMsg" hidden></p>
+            <div class="custom-db-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Validate &amp; Add to Database</button>
+            </div>
+          </form>
+        </div>
+
         <div class="sheet-search-bar">
           <input id="searchInput" type="search" class="search-input" placeholder="Search English or Akhada name..." aria-label="Search exercises" />
         </div>
@@ -307,8 +355,8 @@
       <div class="sheet-head">
         <div>
           <span id="selectedAngleBadge" class="angle-badge">Side Camera View</span>
-          <h2 class="sheet-title" id="selectedTitle">Bodyweight Squat</h2>
-          <p id="selectedAkhada" class="akhada-sub">Akhada Name: Baithak</p>
+          <h2 class="sheet-title" id="selectedTitle">Free Bodyweight Squat</h2>
+          <p id="selectedAkhada" class="akhada-sub">Akhada Name: Sadharan Baithak</p>
         </div>
         <div class="sheet-head-actions">
           <button type="button" class="btn btn-ghost btn-sm" id="switchExInStudioBtn">Change</button>
@@ -321,7 +369,7 @@
       </div>
 
       <div class="sheet-body">
-        <p id="selectedCue" class="cue-text" style="margin:0 0 14px;">Stand sideways so hip, knee, and ankle are visible.</p>
+        <p id="selectedCue" class="cue-text" style="margin:0 0 14px;">Keep chest tall, descend deep with controlled tempo, and drive smoothly up.</p>
 
         <div class="controls-grid">
           <div class="control-box">
@@ -468,7 +516,6 @@
       </div>
 
       <div class="sheet-body">
-        <!-- Collapses cleanly once a key is saved -->
         <div class="api-key-bar" id="apiKeyBar">
           <div class="api-key-info">
             <strong>Gemini Vision Key</strong>
@@ -563,7 +610,7 @@
     </div>
   </div>
 
-  <!-- ==================== FOCUS SHEET 5: INGREDIENT EXPLORER ==================== -->
+  <!-- ==================== FOCUS SHEET 5: INGREDIENT EXPLORER + CUSTOM DB ADD ==================== -->
   <div class="sheet-backdrop" id="foodExplorerSheet" aria-hidden="true">
     <div class="focus-sheet sheet-wide" role="dialog" aria-modal="true" aria-label="Ingredient Explorer">
       <div class="sheet-head">
@@ -571,13 +618,103 @@
           <span class="angle-badge">Indian (IFCT) &amp; Global Database</span>
           <h2 class="sheet-title">Add Food &amp; Macros</h2>
         </div>
-        <button type="button" class="sb-close-btn" data-close-sheet aria-label="Close">✕</button>
+        <div class="sheet-head-actions">
+          <button type="button" class="btn btn-haldi btn-sm" id="toggleCustomFoodDbBtn">+ Add Food to DB</button>
+          <button type="button" class="sb-close-btn" data-close-sheet aria-label="Close">✕</button>
+        </div>
       </div>
 
       <div class="sheet-body">
+        <!-- Validated Custom Food / Ingredient Form -->
+        <div class="custom-db-panel" id="customFoodDbWrap" hidden>
+          <div class="custom-db-head">
+            <div>
+              <strong>Add New Food / Ingredient to Database</strong>
+              <small class="muted">All core per-100g macros (Calories, Protein, Carbs, Fat, Fiber) are required and cross-checked before saving.</small>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="cancelCustomFoodDbBtn">Close Form</button>
+          </div>
+          <form id="customFoodDbForm" class="custom-db-form" novalidate>
+            <div class="custom-db-grid">
+              <label class="custom-span-2">
+                <span>Food / Ingredient Name *</span>
+                <input type="text" id="cfName" placeholder="e.g., Amul High Protein Buttermilk" required />
+              </label>
+              <label>
+                <span>Hindi / Local Name</span>
+                <input type="text" id="cfLocalName" placeholder="e.g., Protein Chaas" />
+              </label>
+              <label>
+                <span>Category *</span>
+                <select id="cfCategory"></select>
+              </label>
+
+              <label>
+                <span>Calories / 100g (kcal) *</span>
+                <input type="number" id="cfKcal" min="0" max="920" step="0.1" placeholder="e.g., 165" required />
+              </label>
+              <label>
+                <span>Protein / 100g (g) *</span>
+                <input type="number" id="cfProtein" min="0" max="100" step="0.1" placeholder="e.g., 18.0" required />
+              </label>
+              <label>
+                <span>Carbs / 100g (g) *</span>
+                <input type="number" id="cfCarbs" min="0" max="100" step="0.1" placeholder="e.g., 3.5" required />
+              </label>
+              <label>
+                <span>Fat / 100g (g) *</span>
+                <input type="number" id="cfFat" min="0" max="100" step="0.1" placeholder="e.g., 8.0" required />
+              </label>
+              <label>
+                <span>Fiber / 100g (g) *</span>
+                <input type="number" id="cfFiber" min="0" max="100" step="0.1" placeholder="e.g., 0" required />
+              </label>
+              <label>
+                <span>Sugar / 100g (g)</span>
+                <input type="number" id="cfSugar" min="0" max="100" step="0.1" placeholder="0" />
+              </label>
+              <label>
+                <span>Portion Unit</span>
+                <input type="text" id="cfUnitName" placeholder="e.g., piece, roti, katori" value="serving" />
+              </label>
+              <label>
+                <span>1 Medium Unit (g)</span>
+                <input type="number" id="cfMediumGrams" min="1" max="2000" value="100" />
+              </label>
+            </div>
+
+            <details class="custom-micro-details">
+              <summary>Optional Minerals per 100g (Calcium, Iron, Potassium, Sodium)</summary>
+              <div class="custom-db-grid" style="margin-top:10px;">
+                <label>
+                  <span>Calcium (mg)</span>
+                  <input type="number" id="cfCalcium" min="0" step="0.1" placeholder="0" />
+                </label>
+                <label>
+                  <span>Iron (mg)</span>
+                  <input type="number" id="cfIron" min="0" step="0.1" placeholder="0" />
+                </label>
+                <label>
+                  <span>Potassium (mg)</span>
+                  <input type="number" id="cfPotassium" min="0" step="0.1" placeholder="0" />
+                </label>
+                <label>
+                  <span>Sodium (mg)</span>
+                  <input type="number" id="cfSodium" min="0" step="0.1" placeholder="0" />
+                </label>
+              </div>
+            </details>
+
+            <p class="custom-db-msg" id="customFoodDbMsg" hidden></p>
+            <div class="custom-db-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Validate &amp; Add to Database</button>
+            </div>
+          </form>
+        </div>
+
         <div class="sheet-search-bar">
-          <input id="foodSearchInput" type="search" class="search-input" placeholder="Search paneer, jowar roti, banana, onion, oats..." aria-label="Search ingredients" />
-          <p class="muted" id="aharSearchStatus" style="font-size:0.84rem;margin:0;">Indian &amp; global staples loaded — type to search live worldwide databases.</p>
+          <input id="foodSearchInput" type="search" class="search-input" placeholder="Search paneer, jowar bhakri, banana, sattu, oats..." aria-label="Search ingredients" />
+          <p class="muted" id="aharSearchStatus" style="font-size:0.84rem;margin:0;">Indian &amp; global staples ready — type to search live worldwide databases.</p>
         </div>
 
         <div id="foodFilterRow" class="filter-row"></div>
@@ -591,7 +728,7 @@
             <div class="inspector-top">
               <div>
                 <span class="angle-badge" id="inspSourceBadge">IFCT India</span>
-                <h3 id="inspName">Paneer (Cottage Cheese, Fresh)</h3>
+                <h3 id="inspName">Paneer (Fresh Cottage Cheese)</h3>
                 <p class="akhada-sub" id="inspLocal">Chhena / Paneer</p>
               </div>
 
