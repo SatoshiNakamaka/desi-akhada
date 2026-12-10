@@ -1,4 +1,4 @@
-// Daily Vyayam & Ahar Logs, Synced Logged/Unlogged Calendar & Bifurcated Day Summary
+// Daily Vyayam & Ahar Logs, 7-Day Week Strip, Monthly Calendar & Bifurcated Day Summary
 
 import {
   DAILY_VALUES,
@@ -21,7 +21,6 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
-// Local timezone YYYY-MM-DD (avoids UTC date shift)
 function toDateKey(date = new Date()) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -44,6 +43,15 @@ function formatReadableDate(key) {
     day: 'numeric',
     month: 'short',
     year: 'numeric'
+  });
+}
+
+function formatShortDate(key) {
+  const d = parseDateKey(key);
+  return d.toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
   });
 }
 
@@ -75,7 +83,7 @@ function writeLogs(logs) {
   try {
     localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logs));
   } catch {
-    // Ignore quota errors
+    // Ignore storage quota errors
   }
 }
 
@@ -133,16 +141,67 @@ function sumWorkouts(workouts) {
   return { count: workouts.length, sets, reps, holdSec, volumeKg: Math.round(volumeKg) };
 }
 
-export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm } = {}) {
+export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, openSheet, closeSheet } = {}) {
   let logs = readLogs();
   const todayKey = toDateKey();
   let selectedDate = todayKey;
+  let weekAnchorKey = todayKey;
   let calYear = new Date().getFullYear();
   let calMonth = new Date().getMonth();
   let calFilter = 'all'; // 'all' | 'logged' | 'unlogged'
   let activeMealSlot = 'Lunch';
   let modalOpen = false;
   let modalDate = todayKey;
+
+  // DOM References from Today-First index.html
+  const els = {
+    todayDateSub: document.getElementById('todayDateSub'),
+    jumpTodayBtn: document.getElementById('jumpTodayBtn'),
+    openDaySummaryBtn: document.getElementById('openDaySummaryBtn'),
+    prevWeekBtn: document.getElementById('prevWeekBtn'),
+    nextWeekBtn: document.getElementById('nextWeekBtn'),
+    weekStrip: document.getElementById('weekStrip'),
+
+    vyStreakPill: document.getElementById('vyStreakPill'),
+    vyTodayKpis: document.getElementById('vyTodayKpis'),
+    vyFeedDateLabel: document.getElementById('vyFeedDateLabel'),
+    vyOpenSummaryLink: document.getElementById('vyOpenSummaryLink'),
+    vyLogList: document.getElementById('vyLogList'),
+
+    vyQuickLogDateLabel: document.getElementById('vyQuickLogDateLabel'),
+    vyManualForm: document.getElementById('vyManualForm'),
+    vyPullSelectedBtn: document.getElementById('vyPullSelectedBtn'),
+    vyExNameInput: document.getElementById('vyExNameInput'),
+    vyExDatalist: document.getElementById('vyExDatalist'),
+    vySetsInput: document.getElementById('vySetsInput'),
+    vyRepsInput: document.getElementById('vyRepsInput'),
+    vyUnitSelect: document.getElementById('vyUnitSelect'),
+    vyWeightInput: document.getElementById('vyWeightInput'),
+    vyNotesInput: document.getElementById('vyNotesInput'),
+
+    ahRemainingPill: document.getElementById('ahRemainingPill'),
+    ahProgressPanel: document.getElementById('ahProgressPanel'),
+    ahMacroPills: document.getElementById('ahMacroPills'),
+    ahFeedDateLabel: document.getElementById('ahFeedDateLabel'),
+    ahMealSlotsList: document.getElementById('ahMealSlotsList'),
+
+    inspLogSlot: document.getElementById('inspLogSlot'),
+    logInspFoodBtn: document.getElementById('logInspFoodBtn'),
+    builderLogSlot: document.getElementById('builderLogSlot'),
+    logBuilderToAharBtn: document.getElementById('logBuilderToAharBtn'),
+    scanLogSlot: document.getElementById('scanLogSlot'),
+    logScanToAharBtn: document.getElementById('logScanToAharBtn')
+  };
+
+  // Populate Exercise Datalist inside Quick Log Sheet
+  if (els.vyExDatalist) {
+    els.vyExDatalist.innerHTML = '';
+    exercises.forEach((ex) => {
+      const opt = document.createElement('option');
+      opt.value = `${ex.englishName} (${ex.akhadaName})`;
+      els.vyExDatalist.appendChild(opt);
+    });
+  }
 
   function getDay(dateKey) {
     return logs[dateKey] || emptyDay();
@@ -163,7 +222,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
   function computeStreak() {
     let streak = 0;
     let cursor = todayKey;
-    // Allow streak to continue from yesterday if nothing logged today yet
     const todayData = getDay(todayKey);
     if (!todayData.workouts.length && !todayData.foods.length) {
       cursor = shiftDateKey(todayKey, -1);
@@ -180,6 +238,17 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     return streak;
   }
 
+  function syncMealSlotSelects(slot) {
+    activeMealSlot = slot;
+    document.querySelectorAll('.meal-slot-select').forEach((sel) => {
+      sel.value = activeMealSlot;
+    });
+  }
+
+  document.querySelectorAll('.meal-slot-select').forEach((sel) => {
+    sel.addEventListener('change', () => syncMealSlotSelects(sel.value));
+  });
+
   // ==================== TOAST NOTIFICATION ====================
   const toastEl = document.createElement('div');
   toastEl.className = 'akhada-toast';
@@ -192,253 +261,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
-  }
-
-  // ==================== ADD NAV LINKS ====================
-  const vyayamNav = document.getElementById('vyayamNav');
-  if (vyayamNav) {
-    const link = document.createElement('a');
-    link.href = '#vyayamLogSection';
-    link.textContent = 'Daily Log';
-    vyayamNav.appendChild(link);
-  }
-  const aharNav = document.getElementById('aharNav');
-  if (aharNav) {
-    const link = document.createElement('a');
-    link.href = '#aharLogSection';
-    link.textContent = 'Daily Log';
-    aharNav.appendChild(link);
-  }
-
-  // ==================== MOUNT VYAYAM DAILY LOG SECTION ====================
-  const vyayamView = document.getElementById('vyayamView');
-  const vyayamSec = document.createElement('section');
-  vyayamSec.id = 'vyayamLogSection';
-  vyayamSec.className = 'section container';
-  vyayamSec.innerHTML = `
-    <div class="section-head">
-      <div>
-        <span class="angle-badge">Vyayam Logbook &amp; Calendar</span>
-        <h2>Daily Workout Log</h2>
-        <p class="muted">Auto-logs completed camera workouts or add gym sets manually. Click any calendar day for the full bifurcated summary.</p>
-      </div>
-      <div class="log-date-actions">
-        <span class="log-active-date-pill" data-date-pill>Today</span>
-        <button type="button" class="btn btn-ghost btn-sm" data-open-summary>Full Day Summary</button>
-      </div>
-    </div>
-
-    <div class="log-layout-grid">
-      <!-- Left: Workout Log Form & Logged Entries -->
-      <div class="studio-card log-card">
-        <div class="log-kpi-strip" id="vyLogKpis"></div>
-
-        <form class="log-entry-form" id="vyManualForm">
-          <div class="log-form-head">
-            <strong>Log Exercise</strong>
-            <button type="button" class="btn btn-ghost btn-sm" id="vyPullSelectedBtn">Use Active Studio Exercise</button>
-          </div>
-          <div class="log-form-grid">
-            <label class="log-span-2">
-              <span>Exercise (Catalog or Custom)</span>
-              <input type="text" id="vyExNameInput" list="vyExDatalist" placeholder="e.g., Bench Press or Baithak" required />
-              <datalist id="vyExDatalist"></datalist>
-            </label>
-            <label>
-              <span>Sets</span>
-              <input type="number" id="vySetsInput" min="1" max="30" value="3" required />
-            </label>
-            <label>
-              <span>Reps / Sec</span>
-              <input type="number" id="vyRepsInput" min="1" max="500" value="12" required />
-            </label>
-            <label>
-              <span>Unit</span>
-              <select id="vyUnitSelect">
-                <option value="reps">Reps</option>
-                <option value="sec">Seconds</option>
-              </select>
-            </label>
-            <label>
-              <span>Weight (kg)</span>
-              <input type="number" id="vyWeightInput" min="0" max="500" step="0.5" placeholder="0 (BW)" />
-            </label>
-          </div>
-          <div class="log-form-footer">
-            <input type="text" id="vyNotesInput" class="search-input log-notes-input" placeholder="Optional note (e.g., 3s eccentric, felt strong)" />
-            <button type="submit" class="btn btn-primary">+ Log Workout</button>
-          </div>
-        </form>
-
-        <div class="log-list-head">
-          <h4>Logged Exercises (<span id="vyDayLabel">Today</span>)</h4>
-          <button type="button" class="btn btn-ghost btn-sm" data-jump-today hidden>Back to Today</button>
-        </div>
-        <div id="vyLogList" class="log-entries-list"></div>
-      </div>
-
-      <!-- Right: Interactive Calendar -->
-      <div class="studio-card cal-card" data-calendar-host="vyayam"></div>
-    </div>
-  `;
-  vyayamView?.appendChild(vyayamSec);
-
-  // Populate exercise datalist
-  const datalist = vyayamSec.querySelector('#vyExDatalist');
-  exercises.forEach((ex) => {
-    const opt = document.createElement('option');
-    opt.value = `${ex.englishName} (${ex.akhadaName})`;
-    datalist.appendChild(opt);
-  });
-
-  // ==================== MOUNT AHAR DAILY LOG SECTION ====================
-  const aharView = document.getElementById('aharView');
-  const aharSec = document.createElement('section');
-  aharSec.id = 'aharLogSection';
-  aharSec.className = 'section container';
-  aharSec.innerHTML = `
-    <div class="section-head">
-      <div>
-        <span class="angle-badge">Ahar Logbook &amp; Calendar</span>
-        <h2>Daily Food Log</h2>
-        <p class="muted">Track daily calories, protein, macros, and meal slots. Click any calendar day to view your bifurcated Vyayam + Ahar summary.</p>
-      </div>
-      <div class="log-date-actions">
-        <span class="log-active-date-pill" data-date-pill>Today</span>
-        <button type="button" class="btn btn-ghost btn-sm" data-open-summary>Full Day Summary</button>
-      </div>
-    </div>
-
-    <div class="log-layout-grid">
-      <!-- Left: Daily Targets + Meal Slots -->
-      <div class="studio-card log-card">
-        <div class="ahar-progress-panel" id="ahProgressPanel"></div>
-        <div class="macro-grid" id="ahDayMacroGrid" style="margin-bottom:16px;"></div>
-
-        <div class="log-list-head">
-          <h4>Meals Logged (<span id="ahDayLabel">Today</span>)</h4>
-          <div class="log-slot-quick">
-            <button type="button" class="btn btn-ghost btn-sm" data-jump-today hidden>Back to Today</button>
-            <a href="#aharSearchSection" class="btn btn-primary btn-sm">+ Add Ingredient</a>
-          </div>
-        </div>
-        <div id="ahLogList" class="log-entries-list"></div>
-      </div>
-
-      <!-- Right: Synced Interactive Calendar -->
-      <div class="studio-card cal-card" data-calendar-host="ahar"></div>
-    </div>
-  `;
-  aharView?.appendChild(aharSec);
-
-  // ==================== INJECT QUICK "LOG TO DAILY AHAR" BUTTONS ====================
-  function createSlotSelect(id) {
-    const sel = document.createElement('select');
-    sel.id = id;
-    sel.className = 'meal-slot-select';
-    sel.setAttribute('aria-label', 'Choose meal slot');
-    MEAL_SLOTS.forEach((slot) => {
-      const opt = document.createElement('option');
-      opt.value = slot;
-      opt.textContent = slot;
-      if (slot === activeMealSlot) opt.selected = true;
-      sel.appendChild(opt);
-    });
-    sel.addEventListener('change', () => {
-      activeMealSlot = sel.value;
-      document.querySelectorAll('.meal-slot-select').forEach((s) => (s.value = activeMealSlot));
-    });
-    return sel;
-  }
-
-  // 1. Inside Ingredient Inspector (.inspector-actions)
-  const inspActions = document.querySelector('.inspector-actions');
-  if (inspActions) {
-    inspActions.classList.add('inspector-actions-row');
-    const slotSel = createSlotSelect('inspLogSlot');
-    const logBtn = document.createElement('button');
-    logBtn.type = 'button';
-    logBtn.className = 'btn btn-haldi';
-    logBtn.textContent = '+ Log to Daily Ahar';
-    logBtn.addEventListener('click', () => {
-      const st = getState?.();
-      if (!st?.selectedFood) return;
-      const food = st.selectedFood;
-      const grams = Math.max(1, Number(st.selectedGrams) || 100);
-      const nutrients = scaleNutrients(food.per100g, grams);
-      let label = `${grams}g`;
-      if (st.unitMode === 'count') {
-        const portion = getPortionConfig(food);
-        const u = st.selectedCount === 1 ? portion.unit : portion.plural;
-        label = `${st.selectedCount} × ${st.selectedSize} ${u} (${grams}g)`;
-      }
-      addFoodLogEntry({
-        dateKey: selectedDate,
-        mealSlot: slotSel.value,
-        name: food.name,
-        grams,
-        label,
-        nutrients
-      });
-    });
-    inspActions.appendChild(slotSel);
-    inspActions.appendChild(logBtn);
-  }
-
-  // 2. Inside Custom Food Builder (.builder-save-bar)
-  const builderSaveBar = document.querySelector('.builder-save-bar');
-  if (builderSaveBar) {
-    const logBuilderBtn = document.createElement('button');
-    logBuilderBtn.type = 'button';
-    logBuilderBtn.className = 'btn btn-haldi';
-    logBuilderBtn.textContent = '+ Log Dish to Daily Ahar';
-    logBuilderBtn.addEventListener('click', () => {
-      const st = getState?.();
-      if (!st?.builderItems?.length) {
-        showToast('Add at least one ingredient to the builder first.');
-        return;
-      }
-      const nameInput = document.getElementById('customFoodNameInput');
-      const dishName =
-        nameInput?.value.trim() || `Custom Dish (${st.builderItems.length} items)`;
-      const totalGrams = Math.round(st.builderItems.reduce((a, b) => a + b.grams, 0));
-      const nutrients = sumNutrients(st.builderItems);
-      addFoodLogEntry({
-        dateKey: selectedDate,
-        mealSlot: activeMealSlot,
-        name: dishName,
-        grams: totalGrams,
-        label: `${totalGrams}g combined meal`,
-        nutrients
-      });
-    });
-    builderSaveBar.appendChild(logBuilderBtn);
-  }
-
-  // 3. Inside AI Plate Scanner Results (.scan-result-actions)
-  const scanActions = document.querySelector('.scan-result-actions');
-  if (scanActions) {
-    const logScanBtn = document.createElement('button');
-    logScanBtn.type = 'button';
-    logScanBtn.className = 'btn btn-haldi btn-sm';
-    logScanBtn.textContent = '+ Log Plate to Daily Ahar';
-    logScanBtn.addEventListener('click', () => {
-      const st = getState?.();
-      const scan = st?.lastScan;
-      if (!scan?.items?.length) return;
-      const totalGrams = Math.round(scan.items.reduce((a, b) => a + b.grams, 0));
-      const nutrients = sumNutrients(scan.items);
-      addFoodLogEntry({
-        dateKey: selectedDate,
-        mealSlot: activeMealSlot,
-        name: scan.dishTitle || 'AI Scanned Plate',
-        grams: totalGrams,
-        label: `${scan.items.length} scanned items (${totalGrams}g)`,
-        nutrients
-      });
-    });
-    scanActions.appendChild(logScanBtn);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
   }
 
   // ==================== BIFURCATED DAY SUMMARY MODAL ====================
@@ -460,7 +283,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
       </div>
 
       <div class="summary-bifurcated" id="sumBifurcatedBody">
-        <!-- LEFT HALF: VYAYAM SUMMARY -->
         <div class="sum-pane sum-pane-vyayam">
           <div class="sum-pane-head">
             <div>
@@ -469,11 +291,10 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="sumLogWorkoutBtn">+ Log Here</button>
           </div>
-          <div class="log-kpi-strip" id="sumVyKpis"></div>
+          <div class="log-kpi-strip" id="sumVyKpis" style="margin-bottom:14px;"></div>
           <div id="sumVyList" class="log-entries-list"></div>
         </div>
 
-        <!-- RIGHT HALF: AHAR SUMMARY -->
         <div class="sum-pane sum-pane-ahar">
           <div class="sum-pane-head">
             <div>
@@ -549,7 +370,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     syncAllViews();
   }
 
-  // ==================== RENDERERS ====================
+  // ==================== SHARED RENDER HELPERS ====================
   function renderMacroGridHtml(nu) {
     const tiles = [
       { label: 'Calories', val: `${Math.round(nu.kcal)} kcal`, hl: true },
@@ -602,16 +423,19 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
   }
 
   function renderWorkoutEntries(container, dateKey, workouts) {
+    if (!container) return;
     container.innerHTML = '';
     if (!workouts.length) {
-      container.innerHTML = `<div class="log-empty-state">No workouts logged for ${dateKey === todayKey ? 'today' : formatReadableDate(dateKey)} yet.</div>`;
+      container.innerHTML = `<div class="log-empty-state">No workouts logged for ${dateKey === todayKey ? 'today' : formatReadableDate(dateKey)} yet. Pick a Quick Start card above or tap <strong>+ Quick Log Lift</strong>.</div>`;
       return;
     }
     workouts.forEach((w) => {
       const row = document.createElement('div');
       row.className = 'log-entry-row';
       const volText = w.weightKg > 0 ? ` • ${w.weightKg} kg` : '';
-      const srcTag = w.source === 'camera' ? '<span class="log-tag tag-ai">AI Camera</span>' : '<span class="log-tag">Manual</span>';
+      const srcTag = w.source === 'camera'
+        ? '<span class="log-tag tag-ai">AI Camera</span>'
+        : '<span class="log-tag">Manual</span>';
       row.innerHTML = `
         <div class="log-entry-main">
           <div class="log-entry-top">
@@ -631,14 +455,77 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     });
   }
 
-  function renderFoodEntries(container, dateKey, foods) {
+  // Dashboard 4-Slot Board (Ahar Today View)
+  function renderMealSlotsBoard(container, dateKey, foods) {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const grouped = new Map();
+    MEAL_SLOTS.forEach((slot) => grouped.set(slot, []));
+    foods.forEach((f) => {
+      const slot = grouped.has(f.mealSlot) ? f.mealSlot : 'Lunch';
+      grouped.get(slot).push(f);
+    });
+
+    for (const [slot, items] of grouped.entries()) {
+      const totals = sumLoggedFoods(items);
+      const card = document.createElement('div');
+      card.className = 'meal-slot-card';
+      card.innerHTML = `
+        <div class="meal-slot-card-head">
+          <div>
+            <strong>${slot}</strong>
+            <small>${items.length ? `${Math.round(totals.kcal)} kcal • P ${totals.protein.toFixed(1)}g` : 'Not logged yet'}</small>
+          </div>
+          <button type="button" class="meal-slot-add-btn" aria-label="Add food to ${slot}" title="Add food to ${slot}">+</button>
+        </div>
+      `;
+
+      card.querySelector('.meal-slot-add-btn').addEventListener('click', () => {
+        syncMealSlotSelects(slot);
+        openSheet?.('foodExplorerSheet');
+      });
+
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'meal-slot-empty';
+        empty.textContent = 'Tap + to add ingredients';
+        card.appendChild(empty);
+      } else {
+        items.forEach((f) => {
+          const nu = f.nutrients || {};
+          const row = document.createElement('div');
+          row.className = 'log-entry-row';
+          row.innerHTML = `
+            <div class="log-entry-main">
+              <div class="log-entry-top">
+                <strong>${escapeHtml(f.name)}</strong>
+                <span class="log-tag tag-food">${Math.round(nu.kcal || 0)} kcal</span>
+              </div>
+              <div class="log-entry-meta">
+                ${escapeHtml(f.label)} • P: ${(nu.protein || 0).toFixed(1)}g • C: ${(nu.carbs || 0).toFixed(1)}g • F: ${(nu.fat || 0).toFixed(1)}g
+              </div>
+            </div>
+            <button type="button" class="log-del-btn" aria-label="Delete food">✕</button>
+          `;
+          row.querySelector('.log-del-btn').addEventListener('click', () => deleteFood(dateKey, f.id));
+          card.appendChild(row);
+        });
+      }
+
+      container.appendChild(card);
+    }
+  }
+
+  // Grouped List (inside Bifurcated Summary Modal)
+  function renderFoodEntriesList(container, dateKey, foods) {
+    if (!container) return;
     container.innerHTML = '';
     if (!foods.length) {
       container.innerHTML = `<div class="log-empty-state">No foods logged for ${dateKey === todayKey ? 'today' : formatReadableDate(dateKey)} yet.</div>`;
       return;
     }
 
-    // Group by meal slot
     const grouped = new Map();
     MEAL_SLOTS.forEach((slot) => grouped.set(slot, []));
     foods.forEach((f) => {
@@ -682,6 +569,61 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     }
   }
 
+  // ==================== 7-DAY WEEK STRIP ====================
+  function renderWeekStrip() {
+    if (!els.weekStrip) return;
+    const anchor = parseDateKey(weekAnchorKey);
+    const sunday = new Date(anchor);
+    sunday.setDate(anchor.getDate() - anchor.getDay());
+    const todayDate = parseDateKey(todayKey);
+
+    els.weekStrip.innerHTML = '';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sunday);
+      d.setDate(sunday.getDate() + i);
+      const key = toDateKey(d);
+      const entry = getDay(key);
+      const hasVy = entry.workouts.length > 0;
+      const hasAh = entry.foods.length > 0;
+      const isFuture = d > todayDate;
+
+      const classes = ['week-day-pill'];
+      if (key === todayKey) classes.push('is-today');
+      if (key === selectedDate) classes.push('is-selected');
+      if (hasVy && hasAh) classes.push('state-both');
+      else if (hasVy) classes.push('state-vyayam');
+      else if (hasAh) classes.push('state-ahar');
+      else if (!isFuture) classes.push('state-unlogged');
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = classes.join(' ');
+      btn.title = `${formatReadableDate(key)} — tap to view, tap again for bifurcated summary`;
+      btn.innerHTML = `
+        <span class="wk-dow">${WEEKDAYS[d.getDay()]}</span>
+        <span class="wk-num">${d.getDate()}</span>
+        <span class="wk-dots">
+          ${hasVy ? '<i class="dot-vy"></i>' : ''}
+          ${hasAh ? '<i class="dot-ah"></i>' : ''}
+        </span>
+      `;
+
+      btn.addEventListener('click', () => {
+        if (selectedDate === key) {
+          openDaySummary(key);
+        } else {
+          selectedDate = key;
+          calYear = d.getFullYear();
+          calMonth = d.getMonth();
+          syncAllViews();
+        }
+      });
+
+      els.weekStrip.appendChild(btn);
+    }
+  }
+
+  // ==================== MONTHLY CALENDAR (INSIDE CALENDAR SHEET) ====================
   function renderCalendar(hostEl, slideDir = '') {
     const firstDay = new Date(calYear, calMonth, 1).getDay();
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -719,11 +661,11 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
       if (calFilter === 'unlogged' && (isLogged || isFuture)) classes.push('is-dimmed');
 
       cellsHtml.push(`
-        <button type="button" class="${classes.join(' ')}" data-cal-date="${key}" title="${formatReadableDate(key)} — ${isLogged ? 'Click for bifurcated summary' : 'Unlogged day'}">
+        <button type="button" class="${classes.join(' ')}" data-cal-date="${key}" title="${formatReadableDate(key)}">
           <span class="cal-num">${d}</span>
           <span class="cal-dots">
-            ${hasVy ? '<i class="dot-vy" title="Vyayam logged"></i>' : ''}
-            ${hasAh ? '<i class="dot-ah" title="Ahar logged"></i>' : ''}
+            ${hasVy ? '<i class="dot-vy"></i>' : ''}
+            ${hasAh ? '<i class="dot-ah"></i>' : ''}
           </span>
         </button>
       `);
@@ -733,7 +675,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     hostEl.innerHTML = `
       <div class="cal-header">
         <div>
-          <span class="angle-badge">Activity Calendar</span>
           <h3>${MONTHS[calMonth]} ${calYear}</h3>
         </div>
         <div class="cal-nav-btns">
@@ -790,6 +731,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
       calYear = now.getFullYear();
       calMonth = now.getMonth();
       selectedDate = todayKey;
+      weekAnchorKey = todayKey;
       syncAllViews();
     });
 
@@ -803,7 +745,9 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     hostEl.querySelectorAll('[data-cal-date]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedDate = btn.dataset.calDate;
+        weekAnchorKey = selectedDate;
         syncAllViews();
+        closeSheet?.('calendarSheet');
         openDaySummary(selectedDate);
       });
     });
@@ -815,6 +759,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     });
   }
 
+  // ==================== BIFURCATED DAY SUMMARY RENDERER ====================
   function renderDaySummaryModal() {
     if (!modalOpen) return;
     const day = getDay(modalDate);
@@ -830,17 +775,14 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     else if (hasAh) badge.textContent = 'Ahar Logged Only';
     else badge.textContent = 'Unlogged Day';
 
-    // Left: Vyayam
     modalBackdrop.querySelector('#sumVyKpis').innerHTML = renderWorkoutKpisHtml(day.workouts);
     renderWorkoutEntries(modalBackdrop.querySelector('#sumVyList'), modalDate, day.workouts);
 
-    // Right: Ahar
     const foodTotals = sumLoggedFoods(day.foods);
     modalBackdrop.querySelector('#sumAhProgress').innerHTML = renderProgressBarsHtml(foodTotals);
     modalBackdrop.querySelector('#sumAhMacros').innerHTML = renderMacroGridHtml(foodTotals);
-    renderFoodEntries(modalBackdrop.querySelector('#sumAhList'), modalDate, day.foods);
+    renderFoodEntriesList(modalBackdrop.querySelector('#sumAhList'), modalDate, day.foods);
 
-    // Full-day micros
     modalBackdrop.querySelector('#sumAhMicros').innerHTML = MICRO_META.map((m) => {
       const val = foodTotals[m.key] || 0;
       const dv = DAILY_VALUES[m.key] || 100;
@@ -872,54 +814,94 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     document.body.classList.remove('summary-open');
   }
 
+  // ==================== MASTER SYNC ====================
   function syncAllViews() {
     const day = getDay(selectedDate);
-    const labelText = selectedDate === todayKey ? 'Today' : formatReadableDate(selectedDate);
+    const isToday = selectedDate === todayKey;
+    const readable = formatReadableDate(selectedDate);
+    const shortLbl = formatShortDate(selectedDate);
+    const streak = computeStreak();
 
-    document.querySelectorAll('[data-date-pill]').forEach((el) => {
-      el.textContent = selectedDate === todayKey ? `Logging: Today` : `Logging: ${labelText}`;
-      el.classList.toggle('is-backdated', selectedDate !== todayKey);
-    });
+    if (els.todayDateSub) {
+      els.todayDateSub.textContent = isToday ? `Today • ${readable}` : `Viewing • ${readable}`;
+    }
+    if (els.jumpTodayBtn) {
+      els.jumpTodayBtn.hidden = isToday;
+    }
 
-    document.querySelectorAll('[data-jump-today]').forEach((btn) => {
-      btn.hidden = selectedDate === todayKey;
-    });
+    // Vyayam Dashboard
+    if (els.vyStreakPill) els.vyStreakPill.textContent = `${streak}d Streak`;
+    if (els.vyTodayKpis) els.vyTodayKpis.innerHTML = renderWorkoutKpisHtml(day.workouts);
+    if (els.vyFeedDateLabel) els.vyFeedDateLabel.textContent = isToday ? 'Logged Today' : `Logged • ${shortLbl}`;
+    if (els.vyQuickLogDateLabel) els.vyQuickLogDateLabel.textContent = isToday ? 'Logging for Today' : `Logging for ${shortLbl}`;
+    renderWorkoutEntries(els.vyLogList, selectedDate, day.workouts);
 
-    // Update Vyayam Daily Log
-    vyayamSec.querySelector('#vyDayLabel').textContent = labelText;
-    vyayamSec.querySelector('#vyLogKpis').innerHTML = renderWorkoutKpisHtml(day.workouts);
-    renderWorkoutEntries(vyayamSec.querySelector('#vyLogList'), selectedDate, day.workouts);
-
-    // Update Ahar Daily Log
+    // Ahar Dashboard
     const foodTotals = sumLoggedFoods(day.foods);
-    aharSec.querySelector('#ahDayLabel').textContent = labelText;
-    aharSec.querySelector('#ahProgressPanel').innerHTML = renderProgressBarsHtml(foodTotals);
-    aharSec.querySelector('#ahDayMacroGrid').innerHTML = renderMacroGridHtml(foodTotals);
-    renderFoodEntries(aharSec.querySelector('#ahLogList'), selectedDate, day.foods);
+    const targets = readProfileTargets();
+    const remaining = Math.round(targets.calories - foodTotals.kcal);
+    if (els.ahRemainingPill) {
+      els.ahRemainingPill.textContent =
+        remaining >= 0 ? `${remaining} kcal left` : `${Math.abs(remaining)} kcal over`;
+    }
+    if (els.ahProgressPanel) els.ahProgressPanel.innerHTML = renderProgressBarsHtml(foodTotals);
+    if (els.ahMacroPills) {
+      els.ahMacroPills.innerHTML = `
+        <span class="macro-mini-pill">Carbs <strong>${foodTotals.carbs.toFixed(1)}g</strong></span>
+        <span class="macro-mini-pill">Fats <strong>${foodTotals.fat.toFixed(1)}g</strong></span>
+        <span class="macro-mini-pill">Fiber <strong>${foodTotals.fiber.toFixed(1)}g</strong></span>
+        <span class="macro-mini-pill">Sugar <strong>${foodTotals.sugar.toFixed(1)}g</strong></span>
+      `;
+    }
+    if (els.ahFeedDateLabel) els.ahFeedDateLabel.textContent = isToday ? "Today's Meals" : `Meals • ${shortLbl}`;
+    renderMealSlotsBoard(els.ahMealSlotsList, selectedDate, day.foods);
 
+    renderWeekStrip();
     renderAllCalendars();
     if (modalOpen) renderDaySummaryModal();
   }
 
   // ==================== EVENT BINDINGS ====================
-  vyayamSec.querySelector('#vyPullSelectedBtn').addEventListener('click', () => {
+  els.prevWeekBtn?.addEventListener('click', () => {
+    weekAnchorKey = shiftDateKey(weekAnchorKey, -7);
+    renderWeekStrip();
+  });
+
+  els.nextWeekBtn?.addEventListener('click', () => {
+    weekAnchorKey = shiftDateKey(weekAnchorKey, 7);
+    renderWeekStrip();
+  });
+
+  els.jumpTodayBtn?.addEventListener('click', () => {
+    selectedDate = todayKey;
+    weekAnchorKey = todayKey;
+    const now = new Date();
+    calYear = now.getFullYear();
+    calMonth = now.getMonth();
+    syncAllViews();
+  });
+
+  els.openDaySummaryBtn?.addEventListener('click', () => openDaySummary(selectedDate));
+  els.vyOpenSummaryLink?.addEventListener('click', () => openDaySummary(selectedDate));
+
+  // Quick Log Workout Form
+  els.vyPullSelectedBtn?.addEventListener('click', () => {
     const st = getState?.();
     const tgt = getTargets?.();
     if (!st?.selected) return;
-    vyayamSec.querySelector('#vyExNameInput').value = `${st.selected.englishName} (${st.selected.akhadaName})`;
+    els.vyExNameInput.value = `${st.selected.englishName} (${st.selected.akhadaName})`;
     if (tgt) {
-      vyayamSec.querySelector('#vySetsInput').value = tgt.sets;
-      vyayamSec.querySelector('#vyRepsInput').value = tgt.reps;
+      els.vySetsInput.value = tgt.sets;
+      els.vyRepsInput.value = tgt.reps;
     }
-    vyayamSec.querySelector('#vyUnitSelect').value = st.selected.mode === 'hold' ? 'sec' : 'reps';
+    els.vyUnitSelect.value = st.selected.mode === 'hold' ? 'sec' : 'reps';
   });
 
-  vyayamSec.querySelector('#vyManualForm').addEventListener('submit', (e) => {
+  els.vyManualForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const rawName = vyayamSec.querySelector('#vyExNameInput').value.trim();
+    const rawName = els.vyExNameInput.value.trim();
     if (!rawName) return;
 
-    // Extract Akhada name if chosen from catalog format "English (Akhada)"
     let exerciseName = rawName;
     let akhadaName = '';
     const match = rawName.match(/^(.+?)\s*\((.+?)\)$/);
@@ -932,32 +914,80 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
       dateKey: selectedDate,
       exerciseName,
       akhadaName,
-      sets: vyayamSec.querySelector('#vySetsInput').value,
-      reps: vyayamSec.querySelector('#vyRepsInput').value,
-      unit: vyayamSec.querySelector('#vyUnitSelect').value,
-      weightKg: vyayamSec.querySelector('#vyWeightInput').value || 0,
+      sets: els.vySetsInput.value,
+      reps: els.vyRepsInput.value,
+      unit: els.vyUnitSelect.value,
+      weightKg: els.vyWeightInput.value || 0,
       source: 'manual',
-      notes: vyayamSec.querySelector('#vyNotesInput').value
+      notes: els.vyNotesInput.value
     });
 
-    vyayamSec.querySelector('#vyNotesInput').value = '';
+    els.vyNotesInput.value = '';
+    closeSheet?.('quickLogSheet');
   });
 
-  document.querySelectorAll('[data-open-summary]').forEach((btn) => {
-    btn.addEventListener('click', () => openDaySummary(selectedDate));
-  });
-
-  document.querySelectorAll('[data-jump-today]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedDate = todayKey;
-      const now = new Date();
-      calYear = now.getFullYear();
-      calMonth = now.getMonth();
-      syncAllViews();
+  // Food Logging Buttons inside Focus Sheets
+  els.logInspFoodBtn?.addEventListener('click', () => {
+    const st = getState?.();
+    if (!st?.selectedFood) return;
+    const food = st.selectedFood;
+    const grams = Math.max(1, Number(st.selectedGrams) || 100);
+    const nutrients = scaleNutrients(food.per100g, grams);
+    let label = `${grams}g`;
+    if (st.unitMode === 'count') {
+      const portion = getPortionConfig(food);
+      const u = st.selectedCount === 1 ? portion.unit : portion.plural;
+      label = `${st.selectedCount} × ${st.selectedSize} ${u} (${grams}g)`;
+    }
+    addFoodLogEntry({
+      dateKey: selectedDate,
+      mealSlot: els.inspLogSlot?.value || activeMealSlot,
+      name: food.name,
+      grams,
+      label,
+      nutrients
     });
   });
 
-  // Modal Controls
+  els.logBuilderToAharBtn?.addEventListener('click', () => {
+    const st = getState?.();
+    if (!st?.builderItems?.length) {
+      showToast('Add at least one ingredient to the builder first.');
+      return;
+    }
+    const nameInput = document.getElementById('customFoodNameInput');
+    const dishName = nameInput?.value.trim() || `Custom Dish (${st.builderItems.length} items)`;
+    const totalGrams = Math.round(st.builderItems.reduce((a, b) => a + b.grams, 0));
+    const nutrients = sumNutrients(st.builderItems);
+    addFoodLogEntry({
+      dateKey: selectedDate,
+      mealSlot: els.builderLogSlot?.value || activeMealSlot,
+      name: dishName,
+      grams: totalGrams,
+      label: `${totalGrams}g combined meal`,
+      nutrients
+    });
+    closeSheet?.('mealBuilderSheet');
+  });
+
+  els.logScanToAharBtn?.addEventListener('click', () => {
+    const st = getState?.();
+    const scan = st?.lastScan;
+    if (!scan?.items?.length) return;
+    const totalGrams = Math.round(scan.items.reduce((a, b) => a + b.grams, 0));
+    const nutrients = sumNutrients(scan.items);
+    addFoodLogEntry({
+      dateKey: selectedDate,
+      mealSlot: els.scanLogSlot?.value || activeMealSlot,
+      name: scan.dishTitle || 'AI Scanned Plate',
+      grams: totalGrams,
+      label: `${scan.items.length} scanned items (${totalGrams}g)`,
+      nutrients
+    });
+    closeSheet?.('foodScannerSheet');
+  });
+
+  // Bifurcated Modal Controls
   modalBackdrop.querySelector('#sumCloseBtn').addEventListener('click', closeDaySummary);
   modalBackdrop.addEventListener('click', (e) => {
     if (e.target === modalBackdrop) closeDaySummary();
@@ -966,6 +996,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
   modalBackdrop.querySelector('#sumPrevDayBtn').addEventListener('click', () => {
     modalDate = shiftDateKey(modalDate, -1);
     selectedDate = modalDate;
+    weekAnchorKey = modalDate;
     const d = parseDateKey(modalDate);
     calYear = d.getFullYear();
     calMonth = d.getMonth();
@@ -975,6 +1006,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
   modalBackdrop.querySelector('#sumNextDayBtn').addEventListener('click', () => {
     modalDate = shiftDateKey(modalDate, 1);
     selectedDate = modalDate;
+    weekAnchorKey = modalDate;
     const d = parseDateKey(modalDate);
     calYear = d.getFullYear();
     calMonth = d.getMonth();
@@ -983,30 +1015,34 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
 
   modalBackdrop.querySelector('#sumLogWorkoutBtn').addEventListener('click', () => {
     selectedDate = modalDate;
+    weekAnchorKey = modalDate;
     closeDaySummary();
     syncAllViews();
-    if (getState?.()?.realm !== 'vyayam') onSwitchRealm?.('vyayam');
+    const needSwitch = getState?.()?.realm !== 'vyayam';
+    if (needSwitch) onSwitchRealm?.('vyayam');
     setTimeout(() => {
-      vyayamSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      vyayamSec.querySelector('#vyExNameInput')?.focus();
-    }, 350);
+      openSheet?.('quickLogSheet');
+      setTimeout(() => els.vyExNameInput?.focus(), 180);
+    }, needSwitch ? 1450 : 120);
   });
 
   modalBackdrop.querySelector('#sumLogFoodBtn').addEventListener('click', () => {
     selectedDate = modalDate;
+    weekAnchorKey = modalDate;
     closeDaySummary();
     syncAllViews();
-    if (getState?.()?.realm !== 'ahar') onSwitchRealm?.('ahar');
+    const needSwitch = getState?.()?.realm !== 'ahar';
+    if (needSwitch) onSwitchRealm?.('ahar');
     setTimeout(() => {
-      document.getElementById('aharSearchSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 350);
+      openSheet?.('foodExplorerSheet');
+    }, needSwitch ? 1450 : 120);
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modalOpen) closeDaySummary();
   });
 
-  // Auto-log completed Vyayam camera workouts cleanly via MutationObserver
+  // Auto-log completed Vyayam AI camera workouts
   const completeOverlay = document.getElementById('completeOverlay');
   if (completeOverlay) {
     let wasHidden = completeOverlay.hidden;
@@ -1033,6 +1069,9 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm }
     obs.observe(completeOverlay, { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  // Initial render
   syncAllViews();
+
+  return {
+    refresh: syncAllViews
+  };
 }

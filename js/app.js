@@ -20,23 +20,36 @@ import { initLogs } from './logs.js';
 
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
 const GEMINI_KEY_STORAGE = 'desi_akhada_gemini_key_v1';
+const PROFILE_KEY = 'desi_akhada_profile_v1';
 
 const els = {
-  // Realm Switcher
+  // Realm Switcher & Header
   modeCurtain: document.getElementById('modeCurtain'),
+  curtainKicker: document.getElementById('curtainKicker'),
   curtainLabel: document.getElementById('curtainLabel'),
   modeVyayamBtn: document.getElementById('modeVyayamBtn'),
   modeAharBtn: document.getElementById('modeAharBtn'),
-  vyayamNav: document.getElementById('vyayamNav'),
-  aharNav: document.getElementById('aharNav'),
   vyayamView: document.getElementById('vyayamView'),
   aharView: document.getElementById('aharView'),
+  greetingName: document.getElementById('greetingName'),
 
-  // Vyayam Elements
+  // Dashboard Trigger Buttons
+  openExercisePickerBtn: document.getElementById('openExercisePickerBtn'),
+  browseAllExBtn: document.getElementById('browseAllExBtn'),
+  openQuickLogBtn: document.getElementById('openQuickLogBtn'),
+  vyQuickStartRow: document.getElementById('vyQuickStartRow'),
+  openFoodScannerBtn: document.getElementById('openFoodScannerBtn'),
+  openFoodExplorerBtn: document.getElementById('openFoodExplorerBtn'),
+  openMealBuilderBtn: document.getElementById('openMealBuilderBtn'),
+  openSavedDishesBtn: document.getElementById('openSavedDishesBtn'),
+  openCalendarBtn: document.getElementById('openCalendarBtn'),
+  switchExInStudioBtn: document.getElementById('switchExInStudioBtn'),
+  builderAddMoreBtn: document.getElementById('builderAddMoreBtn'),
+
+  // Vyayam Picker & Studio
   search: document.getElementById('searchInput'),
   filterRow: document.getElementById('filterRow'),
   grid: document.getElementById('exerciseGrid'),
-  studio: document.getElementById('studio'),
   angleBadge: document.getElementById('selectedAngleBadge'),
   title: document.getElementById('selectedTitle'),
   akhada: document.getElementById('selectedAkhada'),
@@ -68,7 +81,7 @@ const els = {
   completeSummary: document.getElementById('completeSummary'),
   restartBtn: document.getElementById('restartBtn'),
 
-  // Ahar Inspector & Count/Size Elements
+  // Ahar Explorer & Builder
   foodSearchInput: document.getElementById('foodSearchInput'),
   aharSearchStatus: document.getElementById('aharSearchStatus'),
   foodFilterRow: document.getElementById('foodFilterRow'),
@@ -101,7 +114,9 @@ const els = {
   builderMicroGrid: document.getElementById('builderMicroGrid'),
   savedFoodsGrid: document.getElementById('savedFoodsGrid'),
 
-  // AI Food Camera Scanner Elements
+  // AI Food Scanner
+  toggleKeyBarBtn: document.getElementById('toggleKeyBarBtn'),
+  apiKeyBar: document.getElementById('apiKeyBar'),
   geminiKeyInput: document.getElementById('geminiKeyInput'),
   saveGeminiKeyBtn: document.getElementById('saveGeminiKeyBtn'),
   startFoodCamBtn: document.getElementById('startFoodCamBtn'),
@@ -151,7 +166,7 @@ const state = {
   foodSearch: '',
   remoteFoods: [],
   selectedFood: LOCAL_FOODS[0],
-  unitMode: 'grams', // 'grams' | 'count'
+  unitMode: 'grams',
   selectedGrams: 100,
   selectedCount: 1,
   selectedSize: 'Medium',
@@ -173,7 +188,7 @@ function persistSavedFoods() {
   try {
     localStorage.setItem(SAVED_FOODS_KEY, JSON.stringify(state.savedFoods));
   } catch {
-    // Ignore quota errors
+    // ignore
   }
 }
 
@@ -185,19 +200,108 @@ function loadGeminiKey() {
   }
 }
 
+function syncGreetingFromProfile() {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    const name = (parsed?.name || '').trim() || 'Pehalwan';
+    if (els.greetingName) els.greetingName.textContent = name;
+  } catch {
+    if (els.greetingName) els.greetingName.textContent = 'Pehalwan';
+  }
+}
+
+// ==================== FOCUS SHEET MANAGER ====================
+let activeSheetId = null;
+
+function openSheet(sheetId) {
+  if (activeSheetId && activeSheetId !== sheetId) {
+    closeSheet(activeSheetId, true);
+  }
+  const sheet = document.getElementById(sheetId);
+  if (!sheet) return;
+  activeSheetId = sheetId;
+  sheet.classList.add('open');
+  sheet.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open');
+}
+
+function closeSheet(sheetId = activeSheetId, keepBodyLock = false) {
+  if (!sheetId) return;
+  const sheet = document.getElementById(sheetId);
+  if (!sheet) return;
+
+  if (sheetId === 'poseStudioSheet' && tracker.running) {
+    stopCameraSession();
+  }
+  if (sheetId === 'foodScannerSheet' && foodScanner.running) {
+    closeFoodCamera();
+  }
+
+  sheet.classList.remove('open');
+  sheet.setAttribute('aria-hidden', 'true');
+  if (activeSheetId === sheetId) activeSheetId = null;
+  if (!keepBodyLock && !activeSheetId) {
+    document.body.classList.remove('sheet-open');
+  }
+}
+
+function closeAllSheets() {
+  document.querySelectorAll('.sheet-backdrop.open').forEach((el) => {
+    closeSheet(el.id);
+  });
+}
+
+// Backdrop & Close-Button listeners for all Focus Sheets
+document.querySelectorAll('.sheet-backdrop').forEach((backdrop) => {
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) closeSheet(backdrop.id);
+  });
+  backdrop.querySelectorAll('[data-close-sheet]').forEach((btn) => {
+    btn.addEventListener('click', () => closeSheet(backdrop.id));
+  });
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && activeSheetId) {
+    const summaryOpen = document.body.classList.contains('summary-open');
+    if (!summaryOpen) closeSheet(activeSheetId);
+  }
+});
+
+// Dashboard Sheet Launchers
+els.openExercisePickerBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
+els.browseAllExBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
+els.openQuickLogBtn?.addEventListener('click', () => {
+  openSheet('quickLogSheet');
+  setTimeout(() => document.getElementById('vyExNameInput')?.focus(), 180);
+});
+els.openFoodScannerBtn?.addEventListener('click', () => openSheet('foodScannerSheet'));
+els.openFoodExplorerBtn?.addEventListener('click', () => openSheet('foodExplorerSheet'));
+els.openMealBuilderBtn?.addEventListener('click', () => openSheet('mealBuilderSheet'));
+els.openSavedDishesBtn?.addEventListener('click', () => {
+  openSheet('mealBuilderSheet');
+  setTimeout(() => {
+    document.getElementById('savedFoodsAnchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 180);
+});
+els.openCalendarBtn?.addEventListener('click', () => openSheet('calendarSheet'));
+els.switchExInStudioBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
+els.builderAddMoreBtn?.addEventListener('click', () => openSheet('foodExplorerSheet'));
+
 // ==================== MUGDAR <-> THALI KINETIC MORPH SWITCH ====================
 let isMorphing = false;
 
 function switchRealm(target, clickEvent = null) {
   if (state.realm === target || isMorphing) return;
   isMorphing = true;
+  closeAllSheets();
 
   const outgoingView = state.realm === 'vyayam' ? els.vyayamView : els.aharView;
   const incomingView = target === 'vyayam' ? els.vyayamView : els.aharView;
   const isVyayam = target === 'vyayam';
   state.realm = target;
 
-  // Release whichever camera is open so cameras never collide
   if (!isVyayam && tracker.running) stopCameraSession();
   if (isVyayam && foodScanner.running) closeFoodCamera();
 
@@ -206,8 +310,9 @@ function switchRealm(target, clickEvent = null) {
   els.modeCurtain.style.setProperty('--tx', `${Math.round(rect.left + rect.width / 2)}px`);
   els.modeCurtain.style.setProperty('--ty', `${Math.round(rect.top + rect.height / 2)}px`);
 
-  const kickerEl = document.getElementById('curtainKicker');
-  if (kickerEl) kickerEl.textContent = isVyayam ? 'Entering Training Ground' : 'Entering Nutrition Lab';
+  if (els.curtainKicker) {
+    els.curtainKicker.textContent = isVyayam ? 'Entering Training Ground' : 'Entering Nutrition Lab';
+  }
   els.curtainLabel.textContent = isVyayam ? 'Vyayam • Akhada' : 'Ahar • Food Lab';
 
   els.modeCurtain.classList.remove('expanding', 'revealing', 'to-ahar', 'to-vyayam');
@@ -227,9 +332,6 @@ function switchRealm(target, clickEvent = null) {
   setTimeout(() => {
     outgoingView.hidden = true;
     outgoingView.classList.remove('view-morph-out');
-
-    els.vyayamNav.hidden = !isVyayam;
-    els.aharNav.hidden = isVyayam;
 
     incomingView.hidden = false;
     incomingView.classList.remove('view-enter');
@@ -255,7 +357,7 @@ function switchRealm(target, clickEvent = null) {
 els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
 els.modeAharBtn.addEventListener('click', (e) => switchRealm('ahar', e));
 
-// ==================== VYAYAM (WORKOUT & POSE) ====================
+// ==================== VYAYAM (WORKOUT & POSE STUDIO) ====================
 function speak(text, force = false) {
   if (!els.voiceToggle.checked || !('speechSynthesis' in window)) return;
   const now = Date.now();
@@ -292,7 +394,7 @@ function updateHUD() {
     : `${state.currentRep} / ${reps}`;
 }
 
-function selectExercise(ex, shouldScroll = false) {
+function selectExercise(ex, openStudio = false) {
   state.selected = ex;
   els.angleBadge.textContent =
     ex.cameraAngle === 'side' ? 'Side Camera View' : 'Front Camera View';
@@ -307,8 +409,8 @@ function selectExercise(ex, shouldScroll = false) {
   resetSession();
   renderCatalog();
 
-  if (shouldScroll) {
-    els.studio.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (openStudio) {
+    openSheet('poseStudioSheet');
   }
 }
 
@@ -395,6 +497,32 @@ function handlePoseFrame({ angle, isGoodForm, feedback, repIncrement, holdSecond
   if (state.currentRep >= reps) {
     if (state.currentSet < sets) startRestTimer();
     else finishWorkout();
+  }
+}
+
+function renderQuickStartExercises() {
+  if (!els.vyQuickStartRow) return;
+  const pinnedIds = ['squat', 'pushup', 'bicep-curl', 'plank'];
+  const picks = pinnedIds
+    .map((id) => EXERCISES.find((e) => e.id === id))
+    .filter(Boolean);
+  const list = picks.length === 4 ? picks : EXERCISES.slice(0, 4);
+
+  els.vyQuickStartRow.innerHTML = '';
+  for (const ex of list) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'qs-card';
+    btn.innerHTML = `
+      <div class="qs-card-top">
+        <span>${ex.category}</span>
+        <span>${ex.cameraAngle}</span>
+      </div>
+      <strong>${ex.englishName}</strong>
+      <small>${ex.akhadaName}</small>
+    `;
+    btn.addEventListener('click', () => selectExercise(ex, true));
+    els.vyQuickStartRow.appendChild(btn);
   }
 }
 
@@ -492,7 +620,15 @@ els.search.addEventListener('input', (e) => {
 
 // ==================== AHAR AI FOOD CAMERA & 2S 3D HOVER SCANNER ====================
 const foodScanner = new FoodScanner(els.foodWebcam);
-els.geminiKeyInput.value = loadGeminiKey();
+const savedGeminiKey = loadGeminiKey();
+els.geminiKeyInput.value = savedGeminiKey;
+if (savedGeminiKey && els.apiKeyBar) {
+  els.apiKeyBar.hidden = true;
+}
+
+els.toggleKeyBarBtn?.addEventListener('click', () => {
+  if (els.apiKeyBar) els.apiKeyBar.hidden = !els.apiKeyBar.hidden;
+});
 
 els.saveGeminiKeyBtn.addEventListener('click', () => {
   const key = els.geminiKeyInput.value.trim();
@@ -502,12 +638,18 @@ els.saveGeminiKeyBtn.addEventListener('click', () => {
     // ignore
   }
   els.saveGeminiKeyBtn.textContent = key ? 'Saved ✓' : 'Cleared';
-  setTimeout(() => (els.saveGeminiKeyBtn.textContent = 'Save Key'), 1500);
+  setTimeout(() => {
+    els.saveGeminiKeyBtn.textContent = 'Save Key';
+    if (key && els.apiKeyBar) els.apiKeyBar.hidden = true;
+  }, 900);
 });
 
 function showScanError(msg) {
   els.scanErrorMsg.textContent = msg;
   els.scanErrorMsg.hidden = !msg;
+  if (msg && msg.toLowerCase().includes('api key') && els.apiKeyBar) {
+    els.apiKeyBar.hidden = false;
+  }
 }
 
 async function openFoodCamera() {
@@ -568,7 +710,6 @@ async function runAiFoodAnalysis(base64Frames, isMultiAngle) {
 
     renderScanResults();
 
-    // Prompt 2s 3D hover scan automatically when single photo depth is uncertain
     if (!isMultiAngle && (state.lastScan.needsHoverScan || state.lastScan.portionConfidence === 'low')) {
       els.hoverUpgradeReason.textContent =
         state.lastScan.confidenceReason ||
@@ -607,7 +748,6 @@ async function startHover3DScan() {
       }
     });
 
-    // Clear "Captured!" confirmation before running analysis
     els.hoverRingFill.classList.add('captured');
     els.hoverHudTitle.textContent = 'Food details captured!';
     els.hoverHudSub.textContent = '3D multi-angle data locked — calculating exact portions...';
@@ -630,10 +770,9 @@ function renderScanResults() {
 
   els.scanResultsBox.hidden = false;
   els.scanDishTitle.textContent = scan.dishTitle;
-  const confLabel = scan.isMultiAngle
+  els.scanConfidenceBadge.textContent = scan.isMultiAngle
     ? `3D Hover Multi-Angle • ${scan.portionConfidence} confidence`
     : `Single Photo • ${scan.portionConfidence} confidence`;
-  els.scanConfidenceBadge.textContent = confLabel;
 
   const totals = sumNutrients(scan.items);
   renderMacroCards(els.scanTotalMacros, totals);
@@ -712,13 +851,13 @@ els.sendScanToBuilderBtn.addEventListener('click', () => {
     els.customFoodNameInput.value = state.lastScan.dishTitle;
   }
   renderBuilder();
-  document.getElementById('mealBuilderSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  openSheet('mealBuilderSheet');
 });
 
 els.saveScanAsFoodBtn.addEventListener('click', () => {
   if (!state.lastScan?.items?.length) return;
   saveItemsAsCustomFood(state.lastScan.items, state.lastScan.dishTitle);
-  document.getElementById('savedFoodsGrid').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  openSheet('mealBuilderSheet');
 });
 
 // ==================== AHAR INGREDIENT EXPLORER (GRAMS + COUNT/SIZE) ====================
@@ -895,7 +1034,6 @@ function renderFoodInspector() {
   renderMicroCards(els.inspMicroGrid, scaled);
 }
 
-// Unit Mode Listeners
 els.unitGramsBtn.addEventListener('click', () => {
   state.unitMode = 'grams';
   renderFoodInspector();
@@ -941,7 +1079,7 @@ els.sizeChipsRow.addEventListener('click', (e) => {
   renderFoodInspector();
 });
 
-// Debounced live search across USDA Global + Open Food Facts
+// Live debounced API search (USDA + Open Food Facts)
 let searchDebounceId = null;
 let activeSearchController = null;
 
@@ -953,7 +1091,7 @@ els.foodSearchInput.addEventListener('input', (e) => {
   const q = state.foodSearch.trim();
   if (q.length < 2) {
     els.aharSearchStatus.textContent =
-      'Showing Indian (IFCT) & Global staples — type to search live worldwide databases.';
+      'Indian & global staples loaded — type to search live worldwide databases.';
     return;
   }
 
@@ -990,7 +1128,7 @@ els.addToBuilderBtn.addEventListener('click', () => {
     });
   }
   renderBuilder();
-  document.getElementById('mealBuilderSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  openSheet('mealBuilderSheet');
 });
 
 els.clearBuilderBtn.addEventListener('click', () => {
@@ -1001,7 +1139,7 @@ els.clearBuilderBtn.addEventListener('click', () => {
 
 function renderBuilder() {
   if (!state.builderItems.length) {
-    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick any ingredient above (by grams or count) and click <strong>+ Add to Custom Food Builder</strong>.</p>`;
+    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick ingredients from <strong>Add Food</strong> and click <strong>+ Add to Meal Builder</strong>.</p>`;
     els.builderTotalsPanel.hidden = true;
     return;
   }
@@ -1114,7 +1252,7 @@ function renderSavedFoods() {
       <p class="ex-akhada">${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g</p>
       <p class="ex-desc">${food.localName}</p>
       <div class="saved-card-actions">
-        <button type="button" class="btn btn-primary btn-sm inspect-saved-btn">View Micros &amp; Macros</button>
+        <button type="button" class="btn btn-primary btn-sm inspect-saved-btn">Inspect / Log</button>
         <button type="button" class="btn btn-ghost btn-sm delete-saved-btn">Delete</button>
       </div>
     `;
@@ -1124,7 +1262,7 @@ function renderSavedFoods() {
       state.unitMode = 'grams';
       state.selectedGrams = batchG;
       renderFoodInspector();
-      document.getElementById('aharSearchSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      openSheet('foodExplorerSheet');
     });
 
     card.querySelector('.delete-saved-btn').addEventListener('click', () => {
@@ -1143,9 +1281,9 @@ const root = document.documentElement;
 window.addEventListener(
   'pointermove',
   (e) => {
-    if (document.body.classList.contains('camera-active')) return;
-    const x = (e.clientX / window.innerWidth - 0.5) * 26;
-    const y = (e.clientY / window.innerHeight - 0.5) * 26;
+    if (document.body.classList.contains('camera-active') || document.body.classList.contains('eco-mode')) return;
+    const x = (e.clientX / window.innerWidth - 0.5) * 24;
+    const y = (e.clientY / window.innerHeight - 0.5) * 24;
     root.style.setProperty('--mx', `${x.toFixed(1)}px`);
     root.style.setProperty('--my', `${y.toFixed(1)}px`);
   },
@@ -1155,13 +1293,14 @@ window.addEventListener(
 window.addEventListener(
   'scroll',
   () => {
-    if (document.body.classList.contains('camera-active')) return;
+    if (document.body.classList.contains('camera-active') || document.body.classList.contains('eco-mode')) return;
     root.style.setProperty('--sy', `${window.scrollY.toFixed(0)}px`);
   },
   { passive: true }
 );
 
-// Init both Vyayam & Ahar
+// ==================== BOOTSTRAP ====================
+renderQuickStartExercises();
 renderFilters();
 selectExercise(EXERCISES[0], false);
 renderFoodFilters();
@@ -1169,10 +1308,23 @@ renderFoodResults();
 renderFoodInspector();
 renderBuilder();
 renderSavedFoods();
+
 initSidebar({ onSwitchRealm: (target) => switchRealm(target) });
-initLogs({
+syncGreetingFromProfile();
+
+const logsApi = initLogs({
   getState: () => state,
   getTargets,
   exercises: EXERCISES,
-  onSwitchRealm: (target) => switchRealm(target)
+  onSwitchRealm: (target) => switchRealm(target),
+  openSheet,
+  closeSheet
+});
+
+// Keep "Namaste, [Name]" and Calorie/Protein bars synced immediately when Profile is saved
+document.getElementById('sbProfileForm')?.addEventListener('submit', () => {
+  setTimeout(() => {
+    syncGreetingFromProfile();
+    logsApi?.refresh();
+  }, 40);
 });
