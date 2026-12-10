@@ -26,10 +26,12 @@ import {
 } from './food-scanner.js';
 import { initSidebar } from './sidebar.js';
 import { initLogs } from './logs.js';
+import { initAnalytics } from './analytics.js';
 
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
+const SAVED_ROUTINES_KEY = 'swasthya_saved_routines_v1';
 const GEMINI_KEY_STORAGE = 'desi_akhada_gemini_key_v1';
-const PROFILE_KEY = 'desi_akhada_profile_v1';
+const THEME_STORAGE_KEY = 'swasthya_theme_v1';
 
 function esc(str) {
   return String(str ?? '')
@@ -40,7 +42,9 @@ function esc(str) {
 }
 
 const els = {
-  // Realm Switcher & Header
+  // Theme & Realm Switcher
+  metaThemeColor: document.getElementById('metaThemeColor'),
+  themeSwitch: document.getElementById('themeSwitch'),
   modeCurtain: document.getElementById('modeCurtain'),
   curtainKicker: document.getElementById('curtainKicker'),
   curtainLabel: document.getElementById('curtainLabel'),
@@ -48,25 +52,47 @@ const els = {
   modeAharBtn: document.getElementById('modeAharBtn'),
   vyayamView: document.getElementById('vyayamView'),
   aharView: document.getElementById('aharView'),
-  greetingName: document.getElementById('greetingName'),
 
   // Dashboard Trigger Buttons
   openExercisePickerBtn: document.getElementById('openExercisePickerBtn'),
+  openWorkoutBuilderBtn: document.getElementById('openWorkoutBuilderBtn'),
   browseAllExBtn: document.getElementById('browseAllExBtn'),
   openQuickLogBtn: document.getElementById('openQuickLogBtn'),
-  vyQuickStartRow: document.getElementById('vyQuickStartRow'),
+  vySavedRoutinesRow: document.getElementById('vySavedRoutinesRow'),
   openFoodScannerBtn: document.getElementById('openFoodScannerBtn'),
   openFoodExplorerBtn: document.getElementById('openFoodExplorerBtn'),
   openMealBuilderBtn: document.getElementById('openMealBuilderBtn'),
   openSavedDishesBtn: document.getElementById('openSavedDishesBtn'),
   openCalendarBtn: document.getElementById('openCalendarBtn'),
+  openAnalyticsBtn: document.getElementById('openAnalyticsBtn'),
   switchExInStudioBtn: document.getElementById('switchExInStudioBtn'),
   builderAddMoreBtn: document.getElementById('builderAddMoreBtn'),
 
-  // Custom Exercise DB Form
-  toggleCustomExFormBtn: document.getElementById('toggleCustomExFormBtn'),
-  customExFormWrap: document.getElementById('customExFormWrap'),
-  cancelCustomExBtn: document.getElementById('cancelCustomExBtn'),
+  // Custom Workout Routine Builder & Runner
+  routineNameInput: document.getElementById('routineNameInput'),
+  saveRoutineBtn: document.getElementById('saveRoutineBtn'),
+  clearRoutineBtn: document.getElementById('clearRoutineBtn'),
+  rtExerciseSelect: document.getElementById('rtExerciseSelect'),
+  rtSetsInput: document.getElementById('rtSetsInput'),
+  rtRepsInput: document.getElementById('rtRepsInput'),
+  rtWeightInput: document.getElementById('rtWeightInput'),
+  rtRestInput: document.getElementById('rtRestInput'),
+  rtAddExBtn: document.getElementById('rtAddExBtn'),
+  routineDraftList: document.getElementById('routineDraftList'),
+  savedRoutinesGrid: document.getElementById('savedRoutinesGrid'),
+  routineRunnerBar: document.getElementById('routineRunnerBar'),
+  runnerProgressPill: document.getElementById('runnerProgressPill'),
+  runnerRoutineTitle: document.getElementById('runnerRoutineTitle'),
+  runnerTargetHint: document.getElementById('runnerTargetHint'),
+  runnerLogNextBtn: document.getElementById('runnerLogNextBtn'),
+  runnerExitBtn: document.getElementById('runnerExitBtn'),
+  completeNextRoutineBtn: document.getElementById('completeNextRoutineBtn'),
+
+  // Database Manager Sheet
+  dbTabEx: document.getElementById('dbTabEx'),
+  dbTabFood: document.getElementById('dbTabFood'),
+  dbPanelExercise: document.getElementById('dbPanelExercise'),
+  dbPanelFood: document.getElementById('dbPanelFood'),
   customExForm: document.getElementById('customExForm'),
   cxEnglishName: document.getElementById('cxEnglishName'),
   cxAkhadaName: document.getElementById('cxAkhadaName'),
@@ -77,11 +103,6 @@ const els = {
   cxTrackingType: document.getElementById('cxTrackingType'),
   cxCue: document.getElementById('cxCue'),
   customExMsg: document.getElementById('customExMsg'),
-
-  // Custom Food DB Form
-  toggleCustomFoodDbBtn: document.getElementById('toggleCustomFoodDbBtn'),
-  customFoodDbWrap: document.getElementById('customFoodDbWrap'),
-  cancelCustomFoodDbBtn: document.getElementById('cancelCustomFoodDbBtn'),
   customFoodDbForm: document.getElementById('customFoodDbForm'),
   cfName: document.getElementById('cfName'),
   cfLocalName: document.getElementById('cfLocalName'),
@@ -215,6 +236,11 @@ const state = {
   completed: false,
   lastSpokenAt: 0,
 
+  // Custom Workout Routines State
+  routineDraft: [],
+  savedRoutines: loadSavedRoutines(),
+  activeRoutineRunner: null, // { routine, index }
+
   // Ahar State
   foodCategory: 'All',
   foodSearch: '',
@@ -228,6 +254,71 @@ const state = {
   savedFoods: loadSavedFoods(),
   lastScan: null
 };
+
+// ==================== STORAGE HELPERS ====================
+function buildStarterRoutines() {
+  const all = getAllExercises();
+  const find = (id) => all.find((e) => e.id === id);
+  const mk = (id, sets, reps, weightKg, rest) => {
+    const e = find(id);
+    if (!e) return null;
+    return {
+      exerciseId: e.id,
+      englishName: e.englishName,
+      akhadaName: e.akhadaName,
+      mode: e.mode,
+      sets,
+      reps,
+      weightKg,
+      rest
+    };
+  };
+
+  return [
+    {
+      id: 'starter-akhada-flow',
+      name: 'Morning Akhada Flow',
+      items: [
+        mk('baithak', 3, 20, 0, 45),
+        mk('sadharan-dand', 3, 15, 0, 45),
+        mk('plank', 2, 45, 0, 30)
+      ].filter(Boolean)
+    },
+    {
+      id: 'starter-upper-strength',
+      name: 'Upper Body Strength',
+      items: [
+        mk('flat-db-press', 2, 10, 20, 90),
+        mk('one-arm-db-row', 2, 10, 20, 90),
+        mk('db-shoulder-press', 2, 10, 15, 75),
+        mk('bicep-curl', 2, 12, 10, 60)
+      ].filter(Boolean)
+    }
+  ];
+}
+
+function loadSavedRoutines() {
+  try {
+    const raw = localStorage.getItem(SAVED_ROUTINES_KEY);
+    if (raw === null) {
+      const starters = buildStarterRoutines();
+      localStorage.setItem(SAVED_ROUTINES_KEY, JSON.stringify(starters));
+      return starters;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return buildStarterRoutines();
+  }
+}
+
+function persistSavedRoutines() {
+  try {
+    localStorage.setItem(SAVED_ROUTINES_KEY, JSON.stringify(state.savedRoutines));
+  } catch {
+    // ignore
+  }
+}
 
 function loadSavedFoods() {
   try {
@@ -254,15 +345,12 @@ function loadGeminiKey() {
   }
 }
 
-function syncGreetingFromProfile() {
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    const name = (parsed?.name || '').trim() || 'Pehalwan';
-    if (els.greetingName) els.greetingName.textContent = name;
-  } catch {
-    if (els.greetingName) els.greetingName.textContent = 'Pehalwan';
-  }
+function showFormFeedback(el, text, isError = false) {
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+  el.classList.toggle('is-error', isError);
+  el.classList.toggle('is-success', !isError && Boolean(text));
 }
 
 function syncExerciseDatalist() {
@@ -276,16 +364,59 @@ function syncExerciseDatalist() {
   }
 }
 
-function showFormFeedback(el, text, isError = false) {
-  if (!el) return;
-  el.textContent = text;
-  el.hidden = !text;
-  el.classList.toggle('is-error', isError);
-  el.classList.toggle('is-success', !isError && Boolean(text));
+// ==================== LIGHT / SYSTEM / DARK THEME CONTROLLER ====================
+function initThemeController() {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  let currentPref = 'system';
+  try {
+    currentPref = localStorage.getItem(THEME_STORAGE_KEY) || 'system';
+  } catch {
+    currentPref = 'system';
+  }
+
+  function applyTheme(pref, animate = false) {
+    currentPref = pref;
+    const resolved = pref === 'dark' || (pref === 'system' && mq.matches) ? 'dark' : 'light';
+
+    if (animate) {
+      document.documentElement.classList.add('theme-transitioning');
+      setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 420);
+    }
+
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePref = pref;
+    if (els.metaThemeColor) {
+      els.metaThemeColor.setAttribute('content', resolved === 'dark' ? '#110905' : '#fff8f0');
+    }
+
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, pref);
+    } catch {
+      // ignore
+    }
+
+    els.themeSwitch?.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeChoice === pref);
+    });
+  }
+
+  els.themeSwitch?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-theme-choice]');
+    if (!btn) return;
+    applyTheme(btn.dataset.themeChoice, true);
+  });
+
+  mq.addEventListener?.('change', () => {
+    if (currentPref === 'system') applyTheme('system', true);
+  });
+
+  applyTheme(currentPref, false);
 }
 
 // ==================== FOCUS SHEET MANAGER ====================
 let activeSheetId = null;
+let logsApi = null;
+let analyticsApi = null;
 
 function openSheet(sheetId) {
   if (activeSheetId && activeSheetId !== sheetId) {
@@ -297,6 +428,10 @@ function openSheet(sheetId) {
   sheet.classList.add('open');
   sheet.setAttribute('aria-hidden', 'false');
   document.body.classList.add('sheet-open');
+
+  if (sheetId === 'analyticsSheet') {
+    analyticsApi?.refresh();
+  }
 }
 
 function closeSheet(sheetId = activeSheetId, keepBodyLock = false) {
@@ -343,6 +478,7 @@ window.addEventListener('keydown', (e) => {
 
 // Dashboard Sheet Launchers
 els.openExercisePickerBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
+els.openWorkoutBuilderBtn?.addEventListener('click', () => openSheet('workoutBuilderSheet'));
 els.browseAllExBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
 els.openQuickLogBtn?.addEventListener('click', () => {
   openSheet('quickLogSheet');
@@ -358,6 +494,7 @@ els.openSavedDishesBtn?.addEventListener('click', () => {
   }, 180);
 });
 els.openCalendarBtn?.addEventListener('click', () => openSheet('calendarSheet'));
+els.openAnalyticsBtn?.addEventListener('click', () => openSheet('analyticsSheet'));
 els.switchExInStudioBtn?.addEventListener('click', () => openSheet('exercisePickerSheet'));
 els.builderAddMoreBtn?.addEventListener('click', () => openSheet('foodExplorerSheet'));
 
@@ -383,9 +520,9 @@ function switchRealm(target, clickEvent = null) {
   els.modeCurtain.style.setProperty('--ty', `${Math.round(rect.top + rect.height / 2)}px`);
 
   if (els.curtainKicker) {
-    els.curtainKicker.textContent = isVyayam ? 'Entering Training Ground' : 'Entering Nutrition Lab';
+    els.curtainKicker.textContent = isVyayam ? 'Swasthya • Strength' : 'Swasthya • Nourishment';
   }
-  els.curtainLabel.textContent = isVyayam ? 'Vyayam • Akhada' : 'Ahar • Food Lab';
+  els.curtainLabel.textContent = isVyayam ? 'Vyayam • Training' : 'Ahar • Nutrition';
 
   els.modeCurtain.classList.remove('expanding', 'revealing', 'to-ahar', 'to-vyayam');
   void els.modeCurtain.offsetWidth;
@@ -429,8 +566,19 @@ function switchRealm(target, clickEvent = null) {
 els.modeVyayamBtn.addEventListener('click', (e) => switchRealm('vyayam', e));
 els.modeAharBtn.addEventListener('click', (e) => switchRealm('ahar', e));
 
-// ==================== CUSTOM EXERCISE DB FORM ====================
-function initCustomExerciseForm() {
+// ==================== DATABASE MANAGER (SIDEBAR-LAUNCHED) ====================
+function initDatabaseManager() {
+  const switchDbTab = (tab) => {
+    const isEx = tab === 'exercise';
+    els.dbTabEx?.classList.toggle('active', isEx);
+    els.dbTabFood?.classList.toggle('active', !isEx);
+    if (els.dbPanelExercise) els.dbPanelExercise.hidden = !isEx;
+    if (els.dbPanelFood) els.dbPanelFood.hidden = isEx;
+  };
+
+  els.dbTabEx?.addEventListener('click', () => switchDbTab('exercise'));
+  els.dbTabFood?.addEventListener('click', () => switchDbTab('food'));
+
   if (els.cxCategory) {
     els.cxCategory.innerHTML = EXERCISE_CATEGORIES
       .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
@@ -441,18 +589,11 @@ function initCustomExerciseForm() {
       .map(([key, cfg]) => `<option value="${esc(key)}">${esc(cfg.label)}</option>`)
       .join('');
   }
-
-  els.toggleCustomExFormBtn?.addEventListener('click', () => {
-    const willOpen = els.customExFormWrap.hidden;
-    els.customExFormWrap.hidden = !willOpen;
-    showFormFeedback(els.customExMsg, '');
-    if (willOpen) els.cxEnglishName?.focus();
-  });
-
-  els.cancelCustomExBtn?.addEventListener('click', () => {
-    els.customExFormWrap.hidden = true;
-    showFormFeedback(els.customExMsg, '');
-  });
+  if (els.cfCategory) {
+    els.cfCategory.innerHTML = FOOD_DB_CATEGORIES
+      .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
+      .join('');
+  }
 
   els.customExForm?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -474,44 +615,16 @@ function initCustomExerciseForm() {
 
     showFormFeedback(
       els.customExMsg,
-      `Added "${res.exercise.englishName}" (${res.exercise.akhadaName}) to the Vyayam database.`,
+      `✓ Added "${res.exercise.englishName}" (${res.exercise.akhadaName}) to the Vyayam database.`,
       false
     );
     els.customExForm.reset();
     els.cxDefaultReps.value = '10';
-    state.category = 'All';
-    state.search = '';
-    if (els.search) els.search.value = '';
 
     syncExerciseDatalist();
+    populateRoutineExerciseSelect();
     renderFilters();
-    selectExercise(res.exercise, false);
-
-    setTimeout(() => {
-      els.customExFormWrap.hidden = true;
-      showFormFeedback(els.customExMsg, '');
-    }, 1100);
-  });
-}
-
-// ==================== CUSTOM FOOD DB FORM (STRICT MACRO VALIDATION) ====================
-function initCustomFoodDbForm() {
-  if (els.cfCategory) {
-    els.cfCategory.innerHTML = FOOD_DB_CATEGORIES
-      .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
-      .join('');
-  }
-
-  els.toggleCustomFoodDbBtn?.addEventListener('click', () => {
-    const willOpen = els.customFoodDbWrap.hidden;
-    els.customFoodDbWrap.hidden = !willOpen;
-    showFormFeedback(els.customFoodDbMsg, '');
-    if (willOpen) els.cfName?.focus();
-  });
-
-  els.cancelCustomFoodDbBtn?.addEventListener('click', () => {
-    els.customFoodDbWrap.hidden = true;
-    showFormFeedback(els.customFoodDbMsg, '');
+    renderCatalog();
   });
 
   els.customFoodDbForm?.addEventListener('submit', (e) => {
@@ -541,30 +654,317 @@ function initCustomFoodDbForm() {
 
     showFormFeedback(
       els.customFoodDbMsg,
-      `Validated & added "${res.food.name}" to the Ahar food database.`,
+      `✓ Validated & added "${res.food.name}" to the Ahar database.`,
       false
     );
     els.customFoodDbForm.reset();
     els.cfUnitName.value = 'serving';
     els.cfMediumGrams.value = '100';
 
-    state.foodCategory = 'All';
-    state.foodSearch = '';
-    if (els.foodSearchInput) els.foodSearchInput.value = '';
     state.selectedFood = res.food;
     state.unitMode = 'grams';
     state.selectedGrams = 100;
-
     renderFoodFilters();
     renderFoodResults();
     renderFoodInspector();
-
-    setTimeout(() => {
-      els.customFoodDbWrap.hidden = true;
-      showFormFeedback(els.customFoodDbMsg, '');
-    }, 1100);
   });
 }
+
+// ==================== CUSTOM WORKOUT ROUTINE BUILDER & RUNNER ====================
+function populateRoutineExerciseSelect() {
+  if (!els.rtExerciseSelect) return;
+  const all = getAllExercises();
+  const prevVal = els.rtExerciseSelect.value;
+
+  const grouped = new Map();
+  for (const ex of all) {
+    if (!grouped.has(ex.category)) grouped.set(ex.category, []);
+    grouped.get(ex.category).push(ex);
+  }
+
+  els.rtExerciseSelect.innerHTML = '';
+  for (const [cat, list] of grouped.entries()) {
+    const og = document.createElement('optgroup');
+    og.label = cat;
+    for (const ex of list) {
+      const opt = document.createElement('option');
+      opt.value = ex.id;
+      opt.textContent = `${ex.englishName} (${ex.akhadaName})`;
+      og.appendChild(opt);
+    }
+    els.rtExerciseSelect.appendChild(og);
+  }
+
+  if (prevVal && all.some((e) => e.id === prevVal)) {
+    els.rtExerciseSelect.value = prevVal;
+  }
+}
+
+function renderRoutineDraft() {
+  if (!els.routineDraftList) return;
+  if (!state.routineDraft.length) {
+    els.routineDraftList.innerHTML = `<p class="muted">No exercises in this draft yet. Pick an exercise above, set sets/reps/weight, and click <strong>+ Add Exercise to Workout</strong>.</p>`;
+    return;
+  }
+
+  els.routineDraftList.innerHTML = '';
+  state.routineDraft.forEach((item, idx) => {
+    const unit = item.mode === 'hold' ? 'sec' : 'reps';
+    const kgStr = item.weightKg > 0 ? ` • ${item.weightKg} kg` : ' • BW';
+    const row = document.createElement('div');
+    row.className = 'builder-row';
+    row.innerHTML = `
+      <div>
+        <strong>${idx + 1}. ${esc(item.englishName)}</strong>
+        <div class="muted" style="font-size:0.82rem;">
+          ${esc(item.akhadaName)} • ${item.sets} sets × ${item.reps} ${unit}${kgStr} • ${item.rest}s rest
+        </div>
+      </div>
+      <div class="builder-row-controls">
+        <button type="button" class="btn btn-ghost btn-sm" data-move-up ${idx === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-move-dn ${idx === state.routineDraft.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-rm-draft>Remove</button>
+      </div>
+    `;
+
+    row.querySelector('[data-move-up]')?.addEventListener('click', () => {
+      if (idx <= 0) return;
+      [state.routineDraft[idx - 1], state.routineDraft[idx]] = [state.routineDraft[idx], state.routineDraft[idx - 1]];
+      renderRoutineDraft();
+    });
+
+    row.querySelector('[data-move-dn]')?.addEventListener('click', () => {
+      if (idx >= state.routineDraft.length - 1) return;
+      [state.routineDraft[idx + 1], state.routineDraft[idx]] = [state.routineDraft[idx], state.routineDraft[idx + 1]];
+      renderRoutineDraft();
+    });
+
+    row.querySelector('[data-rm-draft]')?.addEventListener('click', () => {
+      state.routineDraft.splice(idx, 1);
+      renderRoutineDraft();
+    });
+
+    els.routineDraftList.appendChild(row);
+  });
+}
+
+function renderSavedRoutines() {
+  // 1. Render Dashboard Strip (#vySavedRoutinesRow)
+  if (els.vySavedRoutinesRow) {
+    els.vySavedRoutinesRow.innerHTML = '';
+
+    for (const routine of state.savedRoutines) {
+      const preview = routine.items
+        .slice(0, 3)
+        .map((it) => `${it.englishName} (${it.sets}×${it.reps})`)
+        .join(' • ');
+      const extra = routine.items.length > 3 ? ` +${routine.items.length - 3} more` : '';
+
+      const card = document.createElement('div');
+      card.className = 'routine-card';
+      card.innerHTML = `
+        <div class="routine-card-top">
+          <span>Saved Routine</span>
+          <span>${routine.items.length} ${routine.items.length === 1 ? 'exercise' : 'exercises'}</span>
+        </div>
+        <h4>${esc(routine.name)}</h4>
+        <p class="routine-card-list">${esc(preview + extra)}</p>
+        <div class="routine-card-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-start-rt>Start</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-log-rt>Log All</button>
+        </div>
+      `;
+
+      card.querySelector('[data-start-rt]').addEventListener('click', () => startRoutineSession(routine));
+      card.querySelector('[data-log-rt]').addEventListener('click', () => logsApi?.logRoutineBatch(routine));
+      els.vySavedRoutinesRow.appendChild(card);
+    }
+
+    // Compact "+ Create Workout" card at the end of the strip
+    const addCard = document.createElement('button');
+    addCard.type = 'button';
+    addCard.className = 'routine-card';
+    addCard.style.cssText = 'text-align:left;cursor:pointer;border-style:dashed;justify-content:center;';
+    addCard.innerHTML = `
+      <div class="routine-card-top"><span>Custom Builder</span></div>
+      <h4>+ Create Custom Workout</h4>
+      <p class="routine-card-list">Save your exact exercises, sets, reps &amp; weights to launch in 1 tap.</p>
+    `;
+    addCard.addEventListener('click', () => openSheet('workoutBuilderSheet'));
+    els.vySavedRoutinesRow.appendChild(addCard);
+  }
+
+  // 2. Render Saved Routines inside Builder Sheet (#savedRoutinesGrid)
+  if (els.savedRoutinesGrid) {
+    els.savedRoutinesGrid.innerHTML = '';
+    if (!state.savedRoutines.length) {
+      els.savedRoutinesGrid.innerHTML = `<p class="muted" style="grid-column:1 / -1;">No saved workouts yet. Add exercises above and click <strong>Save Workout</strong>.</p>`;
+      return;
+    }
+
+    for (const routine of state.savedRoutines) {
+      const summary = routine.items
+        .map((it) => `${it.englishName} (${it.sets}×${it.reps}${it.weightKg ? ` @ ${it.weightKg}kg` : ''})`)
+        .join(' • ');
+
+      const card = document.createElement('div');
+      card.className = 'ex-card';
+      card.innerHTML = `
+        <div class="ex-meta">
+          <span class="ex-cat">Saved Workout</span>
+          <span class="ex-view">${routine.items.length} moves</span>
+        </div>
+        <h3>${esc(routine.name)}</h3>
+        <p class="ex-desc">${esc(summary)}</p>
+        <div class="saved-card-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-run-rt>Start</button>
+          <button type="button" class="btn btn-haldi btn-sm" data-batch-rt>Log All</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-del-rt>Delete</button>
+        </div>
+      `;
+
+      card.querySelector('[data-run-rt]').addEventListener('click', () => startRoutineSession(routine));
+      card.querySelector('[data-batch-rt]').addEventListener('click', () => {
+        logsApi?.logRoutineBatch(routine);
+        closeSheet('workoutBuilderSheet');
+      });
+      card.querySelector('[data-del-rt]').addEventListener('click', () => {
+        state.savedRoutines = state.savedRoutines.filter((r) => r.id !== routine.id);
+        persistSavedRoutines();
+        renderSavedRoutines();
+      });
+
+      els.savedRoutinesGrid.appendChild(card);
+    }
+  }
+}
+
+function loadRoutineStep(index) {
+  const runner = state.activeRoutineRunner;
+  if (!runner) return;
+
+  const { routine } = runner;
+  if (index >= routine.items.length) {
+    exitRoutineRunner();
+    logsApi?.showToast(`✓ Workout "${routine.name}" complete!`);
+    closeSheet('poseStudioSheet');
+    return;
+  }
+
+  runner.index = index;
+  const item = routine.items[index];
+  const allEx = getAllExercises();
+  const matched =
+    allEx.find((e) => e.id === item.exerciseId) ||
+    allEx.find((e) => e.englishName.toLowerCase() === item.englishName.toLowerCase()) ||
+    allEx[0];
+
+  els.setsInput.value = item.sets;
+  els.repsInput.value = item.reps;
+  els.restInput.value = item.rest || 60;
+
+  selectExercise(matched, false);
+  // Restore exact routine targets after selectExercise resets repsInput to default
+  els.setsInput.value = item.sets;
+  els.repsInput.value = item.reps;
+  els.restInput.value = item.rest || 60;
+  updateHUD();
+
+  const unit = item.mode === 'hold' ? 'sec' : 'reps';
+  const kgStr = item.weightKg > 0 ? ` • ${item.weightKg} kg` : ' • Bodyweight';
+  const isLast = index === routine.items.length - 1;
+
+  if (els.routineRunnerBar) els.routineRunnerBar.hidden = false;
+  if (els.runnerProgressPill) els.runnerProgressPill.textContent = `Exercise ${index + 1} / ${routine.items.length}`;
+  if (els.runnerRoutineTitle) els.runnerRoutineTitle.textContent = routine.name;
+  if (els.runnerTargetHint) els.runnerTargetHint.textContent = `Target: ${item.sets} sets × ${item.reps} ${unit}${kgStr}`;
+  if (els.runnerLogNextBtn) els.runnerLogNextBtn.textContent = isLast ? 'Log & Finish ✓' : 'Log & Next ›';
+  if (els.completeNextRoutineBtn) {
+    els.completeNextRoutineBtn.hidden = false;
+    els.completeNextRoutineBtn.textContent = isLast ? 'Finish Workout ✓' : 'Next Exercise ›';
+  }
+}
+
+function startRoutineSession(routine) {
+  if (!routine?.items?.length) return;
+  state.activeRoutineRunner = { routine, index: 0 };
+  loadRoutineStep(0);
+  openSheet('poseStudioSheet');
+}
+
+function exitRoutineRunner() {
+  state.activeRoutineRunner = null;
+  if (els.routineRunnerBar) els.routineRunnerBar.hidden = true;
+  if (els.completeNextRoutineBtn) els.completeNextRoutineBtn.hidden = true;
+}
+
+els.rtAddExBtn?.addEventListener('click', () => {
+  const exId = els.rtExerciseSelect?.value;
+  const ex = getAllExercises().find((e) => e.id === exId);
+  if (!ex) return;
+
+  state.routineDraft.push({
+    exerciseId: ex.id,
+    englishName: ex.englishName,
+    akhadaName: ex.akhadaName,
+    mode: ex.mode,
+    sets: Math.max(1, parseInt(els.rtSetsInput.value, 10) || 2),
+    reps: Math.max(1, parseInt(els.rtRepsInput.value, 10) || ex.defaultReps || 10),
+    weightKg: Math.max(0, Number(els.rtWeightInput.value) || 0),
+    rest: Math.max(5, parseInt(els.rtRestInput.value, 10) || 60)
+  });
+  renderRoutineDraft();
+});
+
+els.clearRoutineBtn?.addEventListener('click', () => {
+  state.routineDraft = [];
+  if (els.routineNameInput) els.routineNameInput.value = '';
+  renderRoutineDraft();
+});
+
+els.saveRoutineBtn?.addEventListener('click', () => {
+  if (!state.routineDraft.length) {
+    logsApi?.showToast('Add at least one exercise to save a workout.');
+    return;
+  }
+  const name = (els.routineNameInput?.value || '').trim() || `Custom Workout (${state.routineDraft.length} moves)`;
+  state.savedRoutines.unshift({
+    id: `rt-${Date.now()}`,
+    name,
+    items: state.routineDraft.map((i) => ({ ...i }))
+  });
+  persistSavedRoutines();
+  state.routineDraft = [];
+  if (els.routineNameInput) els.routineNameInput.value = '';
+  renderRoutineDraft();
+  renderSavedRoutines();
+  logsApi?.showToast(`✓ Saved workout "${name}"`);
+});
+
+els.runnerLogNextBtn?.addEventListener('click', () => {
+  const runner = state.activeRoutineRunner;
+  if (!runner) return;
+  const item = runner.routine.items[runner.index];
+  logsApi?.addWorkoutLogEntry({
+    exerciseName: item.englishName,
+    akhadaName: item.akhadaName,
+    sets: Math.max(1, parseInt(els.setsInput.value, 10) || item.sets),
+    reps: Math.max(1, parseInt(els.repsInput.value, 10) || item.reps),
+    unit: item.mode === 'hold' ? 'sec' : 'reps',
+    weightKg: item.weightKg || 0,
+    source: 'routine',
+    notes: `Routine: ${runner.routine.name}`
+  });
+  loadRoutineStep(runner.index + 1);
+});
+
+els.completeNextRoutineBtn?.addEventListener('click', () => {
+  const runner = state.activeRoutineRunner;
+  if (!runner) return;
+  loadRoutineStep(runner.index + 1);
+});
+
+els.runnerExitBtn?.addEventListener('click', exitRoutineRunner);
 
 // ==================== VYAYAM (WORKOUT & POSE STUDIO) ====================
 function speak(text, force = false) {
@@ -603,8 +1003,10 @@ function updateHUD() {
     : `${state.currentRep} / ${reps}`;
 }
 
-function selectExercise(ex, openStudio = false) {
+function selectExercise(ex, openStudio = false, clearRunner = false) {
   if (!ex) return;
+  if (clearRunner) exitRoutineRunner();
+
   state.selected = ex;
   els.angleBadge.textContent =
     ex.cameraAngle === 'side' ? 'Side Camera View' : 'Front Camera View';
@@ -710,33 +1112,6 @@ function handlePoseFrame({ angle, isGoodForm, feedback, repIncrement, holdSecond
   }
 }
 
-function renderQuickStartExercises() {
-  if (!els.vyQuickStartRow) return;
-  const all = getAllExercises();
-  const pinnedIds = ['baithak', 'sadharan-dand', 'bicep-curl', 'plank'];
-  const picks = pinnedIds
-    .map((id) => all.find((e) => e.id === id))
-    .filter(Boolean);
-  const list = picks.length === 4 ? picks : all.slice(0, 4);
-
-  els.vyQuickStartRow.innerHTML = '';
-  for (const ex of list) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'qs-card';
-    btn.innerHTML = `
-      <div class="qs-card-top">
-        <span>${esc(ex.category)}</span>
-        <span>${esc(ex.cameraAngle)}</span>
-      </div>
-      <strong>${esc(ex.englishName)}</strong>
-      <small>${esc(ex.akhadaName)}</small>
-    `;
-    btn.addEventListener('click', () => selectExercise(ex, true));
-    els.vyQuickStartRow.appendChild(btn);
-  }
-}
-
 function renderFilters() {
   const categories = ['All', ...EXERCISE_CATEGORIES, 'Custom DB'];
   els.filterRow.innerHTML = '';
@@ -774,7 +1149,7 @@ function renderCatalog() {
 
   els.grid.innerHTML = '';
   if (!filtered.length) {
-    els.grid.innerHTML = `<p class="muted" style="grid-column:1 / -1;">No matching exercises found. Use <strong>+ Add Exercise</strong> above to add one to the database.</p>`;
+    els.grid.innerHTML = `<p class="muted" style="grid-column:1 / -1;">No matching exercises found. Add new ones via <strong>Menu → Add to Database</strong>.</p>`;
     return;
   }
 
@@ -804,12 +1179,12 @@ function renderCatalog() {
 
     card.addEventListener('click', (e) => {
       if (e.target.closest('[data-del-ex]')) return;
-      selectExercise(ex, true);
+      selectExercise(ex, true, true);
     });
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        selectExercise(ex, true);
+        selectExercise(ex, true, true);
       }
     });
 
@@ -822,6 +1197,7 @@ function renderCatalog() {
           state.selected = getAllExercises()[0];
         }
         syncExerciseDatalist();
+        populateRoutineExerciseSelect();
         renderCatalog();
       });
     }
@@ -1118,7 +1494,7 @@ els.saveScanAsFoodBtn.addEventListener('click', () => {
   openSheet('mealBuilderSheet');
 });
 
-// ==================== AHAR INGREDIENT EXPLORER (GRAMS + COUNT/SIZE) ====================
+// ==================== AHAR INGREDIENT EXPLORER ====================
 const FOOD_CATEGORIES = [
   'All',
   'Indian Staples',
@@ -1171,7 +1547,7 @@ function renderFoodResults() {
 
   els.foodResultsList.innerHTML = '';
   if (!filtered.length) {
-    els.foodResultsList.innerHTML = `<p class="muted" style="padding:12px;">No matching foods found. Try another keyword or click <strong>+ Add Food to DB</strong> above.</p>`;
+    els.foodResultsList.innerHTML = `<p class="muted" style="padding:12px;">No matching foods found. Add new foods via <strong>Menu → Add to Database</strong>.</p>`;
     return;
   }
 
@@ -1374,7 +1750,6 @@ els.sizeChipsRow.addEventListener('click', (e) => {
   renderFoodInspector();
 });
 
-// Live debounced API search (Open Food Facts)
 let searchDebounceId = null;
 let activeSearchController = null;
 
@@ -1434,7 +1809,7 @@ els.clearBuilderBtn.addEventListener('click', () => {
 
 function renderBuilder() {
   if (!state.builderItems.length) {
-    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick ingredients from <strong>Add Food</strong> and click <strong>+ Add to Meal Builder</strong>.</p>`;
+    els.builderItemsList.innerHTML = `<p class="muted">No ingredients added yet. Pick ingredients from <strong>Log Food</strong> and click <strong>+ Add to Meal Builder</strong>.</p>`;
     els.builderTotalsPanel.hidden = true;
     return;
   }
@@ -1481,7 +1856,7 @@ function renderBuilder() {
 }
 
 function saveItemsAsCustomFood(items, customName) {
-  const dishName = (customName || '').trim() || 'Custom Akhada Meal';
+  const dishName = (customName || '').trim() || 'Custom Swasthya Meal';
   const totalGrams = items.reduce((acc, i) => acc + i.grams, 0);
   const batchTotals = sumNutrients(items);
 
@@ -1518,7 +1893,7 @@ function saveItemsAsCustomFood(items, customName) {
 
 els.saveCustomFoodBtn.addEventListener('click', () => {
   if (!state.builderItems.length) {
-    alert('Add at least one ingredient before saving.');
+    logsApi?.showToast('Add at least one ingredient before saving.');
     return;
   }
   saveItemsAsCustomFood(state.builderItems, els.customFoodNameInput.value);
@@ -1594,9 +1969,11 @@ window.addEventListener(
 );
 
 // ==================== BOOTSTRAP ====================
-initCustomExerciseForm();
-initCustomFoodDbForm();
-renderQuickStartExercises();
+initThemeController();
+initDatabaseManager();
+populateRoutineExerciseSelect();
+renderRoutineDraft();
+renderSavedRoutines();
 renderFilters();
 selectExercise(state.selected, false);
 renderFoodFilters();
@@ -1604,24 +1981,42 @@ renderFoodResults();
 renderFoodInspector();
 renderBuilder();
 renderSavedFoods();
+syncExerciseDatalist();
 
-initSidebar({ onSwitchRealm: (target) => switchRealm(target) });
-syncGreetingFromProfile();
+const sidebarApi = initSidebar({
+  onSwitchRealm: (target) => switchRealm(target),
+  onOpenSheet: (sheetId) => openSheet(sheetId),
+  onProfileChange: () => {
+    logsApi?.refresh();
+    analyticsApi?.refresh();
+  },
+  onWaterChange: () => {
+    logsApi?.syncWaterBars();
+    analyticsApi?.refresh();
+  }
+});
 
-const logsApi = initLogs({
+logsApi = initLogs({
   getState: () => state,
   getTargets,
-  exercises: getAllExercises(),
+  getProfileTargets: () => sidebarApi.getProfileTargets(),
+  getWaterForDate: (dateKey) => sidebarApi.getWaterForDate(dateKey),
+  onQuickWater: (ml, dateKey) => {
+    sidebarApi.addWater(ml, dateKey);
+    analyticsApi?.refresh();
+  },
+  onDateChange: (dateKey) => {
+    sidebarApi.setWaterDate(dateKey);
+  },
+  onDataChange: () => {
+    analyticsApi?.refresh();
+  },
   onSwitchRealm: (target) => switchRealm(target),
   openSheet,
   closeSheet
 });
 
-syncExerciseDatalist();
-
-document.getElementById('sbProfileForm')?.addEventListener('submit', () => {
-  setTimeout(() => {
-    syncGreetingFromProfile();
-    logsApi?.refresh();
-  }, 40);
+analyticsApi = initAnalytics({
+  getLogs: () => logsApi.getLogs(),
+  getProfileTargets: () => sidebarApi.getProfileTargets()
 });

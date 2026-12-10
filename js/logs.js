@@ -1,4 +1,4 @@
-// Daily Vyayam & Ahar Logs, 7-Day Week Strip, Monthly Calendar & Bifurcated Day Summary
+// Swasthya Daily Vyayam & Ahar Logs, 7-Day Week Strip, Hydration Bars, Calendar & Bifurcated Summary
 
 import {
   DAILY_VALUES,
@@ -87,7 +87,7 @@ function writeLogs(logs) {
   }
 }
 
-function readProfileTargets() {
+function readFallbackTargets() {
   let p = { gender: 'male', age: 26, heightCm: 175, weightKg: 75, activity: 1.55, goal: 'maintain' };
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
@@ -141,7 +141,18 @@ function sumWorkouts(workouts) {
   return { count: workouts.length, sets, reps, holdSec, volumeKg: Math.round(volumeKg) };
 }
 
-export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, openSheet, closeSheet } = {}) {
+export function initLogs({
+  getState,
+  getTargets,
+  getProfileTargets,
+  getWaterForDate,
+  onQuickWater,
+  onDateChange,
+  onDataChange,
+  onSwitchRealm,
+  openSheet,
+  closeSheet
+} = {}) {
   let logs = readLogs();
   const todayKey = toDateKey();
   let selectedDate = todayKey;
@@ -153,7 +164,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   let modalOpen = false;
   let modalDate = todayKey;
 
-  // DOM References from Today-First index.html
   const els = {
     todayDateSub: document.getElementById('todayDateSub'),
     jumpTodayBtn: document.getElementById('jumpTodayBtn'),
@@ -165,14 +175,14 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     vyStreakPill: document.getElementById('vyStreakPill'),
     vyTodayKpis: document.getElementById('vyTodayKpis'),
     vyFeedDateLabel: document.getElementById('vyFeedDateLabel'),
-    vyOpenSummaryLink: document.getElementById('vyOpenSummaryLink'),
     vyLogList: document.getElementById('vyLogList'),
+    vyWaterText: document.getElementById('vyWaterText'),
+    vyWaterFill: document.getElementById('vyWaterFill'),
 
     vyQuickLogDateLabel: document.getElementById('vyQuickLogDateLabel'),
     vyManualForm: document.getElementById('vyManualForm'),
     vyPullSelectedBtn: document.getElementById('vyPullSelectedBtn'),
     vyExNameInput: document.getElementById('vyExNameInput'),
-    vyExDatalist: document.getElementById('vyExDatalist'),
     vySetsInput: document.getElementById('vySetsInput'),
     vyRepsInput: document.getElementById('vyRepsInput'),
     vyUnitSelect: document.getElementById('vyUnitSelect'),
@@ -184,6 +194,8 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     ahMacroPills: document.getElementById('ahMacroPills'),
     ahFeedDateLabel: document.getElementById('ahFeedDateLabel'),
     ahMealSlotsList: document.getElementById('ahMealSlotsList'),
+    ahWaterText: document.getElementById('ahWaterText'),
+    ahWaterFill: document.getElementById('ahWaterFill'),
 
     inspLogSlot: document.getElementById('inspLogSlot'),
     logInspFoodBtn: document.getElementById('logInspFoodBtn'),
@@ -193,14 +205,8 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     logScanToAharBtn: document.getElementById('logScanToAharBtn')
   };
 
-  // Populate Exercise Datalist inside Quick Log Sheet
-  if (els.vyExDatalist) {
-    els.vyExDatalist.innerHTML = '';
-    exercises.forEach((ex) => {
-      const opt = document.createElement('option');
-      opt.value = `${ex.englishName} (${ex.akhadaName})`;
-      els.vyExDatalist.appendChild(opt);
-    });
+  function getTargetsNow() {
+    return getProfileTargets ? getProfileTargets() : readFallbackTargets();
   }
 
   function getDay(dateKey) {
@@ -241,11 +247,12 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   function syncMealSlotSelects(slot) {
     activeMealSlot = slot;
     document.querySelectorAll('.meal-slot-select').forEach((sel) => {
-      sel.value = activeMealSlot;
+      if (sel.id !== 'weightMetricSelect') sel.value = activeMealSlot;
     });
   }
 
   document.querySelectorAll('.meal-slot-select').forEach((sel) => {
+    if (sel.id === 'weightMetricSelect') return;
     sel.addEventListener('change', () => syncMealSlotSelects(sel.value));
   });
 
@@ -298,7 +305,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
         <div class="sum-pane sum-pane-ahar">
           <div class="sum-pane-head">
             <div>
-              <span class="sum-pane-kicker">Ahar • Nutrition</span>
+              <span class="sum-pane-kicker">Ahar • Nourishment</span>
               <h4>Food &amp; Macro Summary</h4>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="sumLogFoodBtn">+ Log Here</button>
@@ -317,7 +324,18 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   document.body.appendChild(modalBackdrop);
 
   // ==================== DATA MUTATIONS ====================
-  function addWorkoutLogEntry({ dateKey, exerciseName, akhadaName = '', sets, reps, unit = 'reps', weightKg = 0, source = 'manual', notes = '' }) {
+  function addWorkoutLogEntry({
+    dateKey = selectedDate,
+    exerciseName,
+    akhadaName = '',
+    sets,
+    reps,
+    unit = 'reps',
+    weightKg = 0,
+    source = 'manual',
+    notes = '',
+    silent = false
+  }) {
     const day = ensureDay(dateKey);
     day.workouts.unshift({
       id: `wk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -333,10 +351,37 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     });
     writeLogs(logs);
     syncAllViews();
-    showToast(`✓ Logged ${exerciseName} (${sets} × ${reps} ${unit})`);
+    onDataChange?.();
+    if (!silent) {
+      showToast(`✓ Logged ${exerciseName} (${sets} × ${reps} ${unit})`);
+    }
   }
 
-  function addFoodLogEntry({ dateKey, mealSlot, name, grams, label, nutrients }) {
+  function logRoutineBatch(routine, dateKey = selectedDate) {
+    if (!routine?.items?.length) return;
+    const day = ensureDay(dateKey);
+    const nowTime = formatTimeNow();
+    [...routine.items].reverse().forEach((item) => {
+      day.workouts.unshift({
+        id: `wk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        exerciseName: item.englishName,
+        akhadaName: item.akhadaName || '',
+        sets: Math.max(1, Number(item.sets) || 1),
+        reps: Math.max(1, Number(item.reps) || 1),
+        unit: item.mode === 'hold' ? 'sec' : 'reps',
+        weightKg: Math.max(0, Number(item.weightKg) || 0),
+        source: 'routine',
+        notes: `Routine: ${routine.name}`,
+        time: nowTime
+      });
+    });
+    writeLogs(logs);
+    syncAllViews();
+    onDataChange?.();
+    showToast(`✓ Logged full workout "${routine.name}" (${routine.items.length} exercises)`);
+  }
+
+  function addFoodLogEntry({ dateKey = selectedDate, mealSlot, name, grams, label, nutrients }) {
     const day = ensureDay(dateKey);
     day.foods.unshift({
       id: `fd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -349,6 +394,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     });
     writeLogs(logs);
     syncAllViews();
+    onDataChange?.();
     showToast(`✓ Logged ${name} (${Math.round(nutrients.kcal)} kcal) to ${mealSlot}`);
   }
 
@@ -359,6 +405,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     cleanupDay(dateKey);
     writeLogs(logs);
     syncAllViews();
+    onDataChange?.();
   }
 
   function deleteFood(dateKey, id) {
@@ -368,6 +415,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     cleanupDay(dateKey);
     writeLogs(logs);
     syncAllViews();
+    onDataChange?.();
   }
 
   // ==================== SHARED RENDER HELPERS ====================
@@ -391,7 +439,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   }
 
   function renderProgressBarsHtml(nu) {
-    const targets = readProfileTargets();
+    const targets = getTargetsNow();
     const calPct = Math.min(100, Math.round((nu.kcal / targets.calories) * 100));
     const proPct = Math.min(100, Math.round((nu.protein / targets.protein) * 100));
     return `
@@ -426,7 +474,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     if (!container) return;
     container.innerHTML = '';
     if (!workouts.length) {
-      container.innerHTML = `<div class="log-empty-state">No workouts logged for ${dateKey === todayKey ? 'today' : formatReadableDate(dateKey)} yet. Pick a Quick Start card above or tap <strong>+ Quick Log Lift</strong>.</div>`;
+      container.innerHTML = `<div class="log-empty-state">No workouts logged for ${dateKey === todayKey ? 'today' : formatReadableDate(dateKey)} yet. Start a saved workout above or tap <strong>+ Quick Log</strong>.</div>`;
       return;
     }
     workouts.forEach((w) => {
@@ -435,7 +483,9 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
       const volText = w.weightKg > 0 ? ` • ${w.weightKg} kg` : '';
       const srcTag = w.source === 'camera'
         ? '<span class="log-tag tag-ai">AI Camera</span>'
-        : '<span class="log-tag">Manual</span>';
+        : w.source === 'routine'
+          ? '<span class="log-tag tag-food">Routine</span>'
+          : '<span class="log-tag">Manual</span>';
       row.innerHTML = `
         <div class="log-entry-main">
           <div class="log-entry-top">
@@ -455,7 +505,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     });
   }
 
-  // Dashboard 4-Slot Board (Ahar Today View)
   function renderMealSlotsBoard(container, dateKey, foods) {
     if (!container) return;
     container.innerHTML = '';
@@ -477,7 +526,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
             <strong>${slot}</strong>
             <small>${items.length ? `${Math.round(totals.kcal)} kcal • P ${totals.protein.toFixed(1)}g` : 'Not logged yet'}</small>
           </div>
-          <button type="button" class="meal-slot-add-btn" aria-label="Add food to ${slot}" title="Add food to ${slot}">+</button>
+          <button type="button" class="meal-slot-add-btn" aria-label="Log food to ${slot}" title="Log food to ${slot}">+</button>
         </div>
       `;
 
@@ -489,7 +538,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
       if (!items.length) {
         const empty = document.createElement('div');
         empty.className = 'meal-slot-empty';
-        empty.textContent = 'Tap + to add ingredients';
+        empty.textContent = 'Tap + to log food';
         card.appendChild(empty);
       } else {
         items.forEach((f) => {
@@ -517,7 +566,6 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     }
   }
 
-  // Grouped List (inside Bifurcated Summary Modal)
   function renderFoodEntriesList(container, dateKey, foods) {
     if (!container) return;
     container.innerHTML = '';
@@ -569,6 +617,26 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     }
   }
 
+  function syncWaterBars() {
+    const info = getWaterForDate ? getWaterForDate(selectedDate) : { ml: 0, targetMl: 3000 };
+    const pct = Math.min(100, Math.round((info.ml / info.targetMl) * 100));
+    const txt = `${info.ml} / ${info.targetMl} ml`;
+
+    if (els.vyWaterText) els.vyWaterText.textContent = txt;
+    if (els.vyWaterFill) els.vyWaterFill.style.width = `${pct}%`;
+    if (els.ahWaterText) els.ahWaterText.textContent = txt;
+    if (els.ahWaterFill) els.ahWaterFill.style.width = `${pct}%`;
+  }
+
+  document.querySelectorAll('[data-quick-water]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ml = Number(btn.dataset.quickWater) || 250;
+      onQuickWater?.(ml, selectedDate);
+      syncWaterBars();
+      showToast(`💧 +${ml} ml Jal logged`);
+    });
+  });
+
   // ==================== 7-DAY WEEK STRIP ====================
   function renderWeekStrip() {
     if (!els.weekStrip) return;
@@ -615,6 +683,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
           selectedDate = key;
           calYear = d.getFullYear();
           calMonth = d.getMonth();
+          onDateChange?.(selectedDate);
           syncAllViews();
         }
       });
@@ -623,7 +692,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     }
   }
 
-  // ==================== MONTHLY CALENDAR (INSIDE CALENDAR SHEET) ====================
+  // ==================== MONTHLY CALENDAR ====================
   function renderCalendar(hostEl, slideDir = '') {
     const firstDay = new Date(calYear, calMonth, 1).getDay();
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -732,6 +801,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
       calMonth = now.getMonth();
       selectedDate = todayKey;
       weekAnchorKey = todayKey;
+      onDateChange?.(selectedDate);
       syncAllViews();
     });
 
@@ -746,6 +816,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
       btn.addEventListener('click', () => {
         selectedDate = btn.dataset.calDate;
         weekAnchorKey = selectedDate;
+        onDateChange?.(selectedDate);
         syncAllViews();
         closeSheet?.('calendarSheet');
         openDaySummary(selectedDate);
@@ -838,7 +909,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
 
     // Ahar Dashboard
     const foodTotals = sumLoggedFoods(day.foods);
-    const targets = readProfileTargets();
+    const targets = getTargetsNow();
     const remaining = Math.round(targets.calories - foodTotals.kcal);
     if (els.ahRemainingPill) {
       els.ahRemainingPill.textContent =
@@ -856,6 +927,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     if (els.ahFeedDateLabel) els.ahFeedDateLabel.textContent = isToday ? "Today's Meals" : `Meals • ${shortLbl}`;
     renderMealSlotsBoard(els.ahMealSlotsList, selectedDate, day.foods);
 
+    syncWaterBars();
     renderWeekStrip();
     renderAllCalendars();
     if (modalOpen) renderDaySummaryModal();
@@ -878,11 +950,11 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     const now = new Date();
     calYear = now.getFullYear();
     calMonth = now.getMonth();
+    onDateChange?.(selectedDate);
     syncAllViews();
   });
 
   els.openDaySummaryBtn?.addEventListener('click', () => openDaySummary(selectedDate));
-  els.vyOpenSummaryLink?.addEventListener('click', () => openDaySummary(selectedDate));
 
   // Quick Log Workout Form
   els.vyPullSelectedBtn?.addEventListener('click', () => {
@@ -1000,6 +1072,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     const d = parseDateKey(modalDate);
     calYear = d.getFullYear();
     calMonth = d.getMonth();
+    onDateChange?.(selectedDate);
     syncAllViews();
   });
 
@@ -1010,12 +1083,14 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     const d = parseDateKey(modalDate);
     calYear = d.getFullYear();
     calMonth = d.getMonth();
+    onDateChange?.(selectedDate);
     syncAllViews();
   });
 
   modalBackdrop.querySelector('#sumLogWorkoutBtn').addEventListener('click', () => {
     selectedDate = modalDate;
     weekAnchorKey = modalDate;
+    onDateChange?.(selectedDate);
     closeDaySummary();
     syncAllViews();
     const needSwitch = getState?.()?.realm !== 'vyayam';
@@ -1029,6 +1104,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   modalBackdrop.querySelector('#sumLogFoodBtn').addEventListener('click', () => {
     selectedDate = modalDate;
     weekAnchorKey = modalDate;
+    onDateChange?.(selectedDate);
     closeDaySummary();
     syncAllViews();
     const needSwitch = getState?.()?.realm !== 'ahar';
@@ -1042,7 +1118,7 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
     if (e.key === 'Escape' && modalOpen) closeDaySummary();
   });
 
-  // Auto-log completed Vyayam AI camera workouts
+  // Auto-log completed Vyayam AI camera workouts (supports routine weight/context)
   const completeOverlay = document.getElementById('completeOverlay');
   if (completeOverlay) {
     let wasHidden = completeOverlay.hidden;
@@ -1051,16 +1127,23 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
         const st = getState?.();
         const tgt = getTargets?.();
         if (st?.selected && tgt) {
+          const activeRunner = st.activeRoutineRunner;
+          const runnerItem = activeRunner
+            ? activeRunner.routine.items[activeRunner.index]
+            : null;
+
           addWorkoutLogEntry({
-            dateKey: todayKey,
+            dateKey: selectedDate,
             exerciseName: st.selected.englishName,
             akhadaName: st.selected.akhadaName,
             sets: tgt.sets,
             reps: tgt.reps,
             unit: st.selected.mode === 'hold' ? 'sec' : 'reps',
-            weightKg: 0,
+            weightKg: runnerItem ? Number(runnerItem.weightKg) || 0 : 0,
             source: 'camera',
-            notes: 'Tracked live with AI Posture Coach'
+            notes: activeRunner
+              ? `Routine: ${activeRunner.routine.name} (AI Posture)`
+              : 'Tracked live with AI Posture Coach'
           });
         }
       }
@@ -1072,6 +1155,12 @@ export function initLogs({ getState, getTargets, exercises = [], onSwitchRealm, 
   syncAllViews();
 
   return {
-    refresh: syncAllViews
+    refresh: syncAllViews,
+    syncWaterBars,
+    getLogs: () => logs,
+    getSelectedDate: () => selectedDate,
+    addWorkoutLogEntry,
+    logRoutineBatch,
+    showToast
   };
 }
