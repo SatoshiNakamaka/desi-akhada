@@ -727,3 +727,168 @@ html[data-theme="dark"] .physique-stage-card {
     padding: 8px 10px !important;
   }
 }
+/* ==========================================================================
+   PHASE 2: 3D INTERACTIVE SHAREERA STAGE & MUSCLE INSPECTOR POPUP
+   ========================================================================== */
+
+.physique-canvas-mount {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.physique-canvas-mount:active {
+  cursor: grabbing;
+}
+
+.physique-canvas-mount canvas {
+  position: relative;
+  z-index: 2;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  outline: none;
+}
+
+.physique-hover-chip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  z-index: 4;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  color: var(--bg);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.physique-hover-chip.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.physique-stage-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-mini-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.stage-mini-btn:hover {
+  color: var(--ink);
+  border-color: var(--mitti);
+}
+
+/* Muscle Inspector Popup Sheet */
+.focus-sheet.sheet-muscle {
+  width: min(470px, 100%);
+}
+
+.muscle-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.muscle-stat-box {
+  padding: 12px 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.muscle-stat-box strong {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.muscle-stat-box span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.muscle-info-block {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.muscle-info-block h4 {
+  margin: 0 0 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mitti);
+}
+
+.muscle-info-block p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.muscle-ex-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.muscle-ex-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.muscle-ex-chip:hover {
+  border-color: var(--mitti);
+  color: var(--mitti);
+}
+
+.muscle-popup-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.muscle-popup-actions .btn {
+  flex: 1;
+}
