@@ -28,6 +28,7 @@ import { initSidebar } from './sidebar.js';
 import { initLogs } from './logs.js';
 import { initAnalytics } from './analytics.js';
 import { initAuth } from './auth.js';
+import { initHomeShell } from './home-shell.js';
 
 const SAVED_FOODS_KEY = 'desi_akhada_saved_foods_v1';
 const SAVED_ROUTINES_KEY = 'swasthya_saved_routines_v1';
@@ -2008,3 +2009,4 @@ analyticsApi = initAnalytics({
   getLogs: () => logsApi.getLogs(),
   getProfileTargets: () => sidebarApi.getProfileTargets()
 });initAuth();
+initHomeShell();

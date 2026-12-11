@@ -21,187 +21,19 @@
     })();
   </script>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./minimal.css" />
 </head>
-<body data-mode="vyayam">
-  <!-- Kinetic Radial Morph Transition (Mugdar <-> Thali) -->
-  <div class="mode-curtain" id="modeCurtain" aria-hidden="true">
-    <div class="morph-stage">
-      <svg class="morph-svg" viewBox="0 0 220 220" fill="none">
-        <circle class="morph-ring ring-1" cx="110" cy="110" r="56" />
-        <circle class="morph-ring ring-2" cx="110" cy="110" r="80" />
-
-        <g class="morph-sparks">
-          <circle class="spark s1" cx="110" cy="110" r="5" />
-          <circle class="spark s2" cx="110" cy="110" r="4" />
-          <circle class="spark s3" cx="110" cy="110" r="5" />
-          <circle class="spark s4" cx="110" cy="110" r="4" />
-          <circle class="spark s5" cx="110" cy="110" r="5" />
-          <circle class="spark s6" cx="110" cy="110" r="4" />
-        </g>
-
-        <!-- VYAYAM VECTOR: Traditional Carved Akhada Mugdar -->
-        <g class="morph-icon morph-mugdar">
-          <circle cx="110" cy="30" r="11" fill="#f59e0b" stroke="#1c0f07" stroke-width="3" />
-          <rect x="103" y="39" width="14" height="32" rx="5" fill="#1c0f07" />
-          <rect x="97" y="65" width="26" height="8" rx="4" fill="#f59e0b" />
-          <path d="M96 73 C84 106, 78 148, 84 182 C88 196, 132 196, 136 182 C142 148, 136 106, 124 73 Z" fill="#ea580c" stroke="#1c0f07" stroke-width="3" />
-          <path d="M87 108 Q110 116 133 108" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" />
-          <path d="M84 156 Q110 165 136 156" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" />
-          <path d="M96 92 C92 122, 92 152, 96 176" stroke="#fff7ed" stroke-width="4" stroke-linecap="round" opacity="0.45" />
-        </g>
-
-        <!-- AHAR VECTOR: Top-Down Brass Desi Thali -->
-        <g class="morph-icon morph-thali">
-          <circle cx="110" cy="110" r="74" fill="#f59e0b" stroke="#1c0f07" stroke-width="3.5" />
-          <circle cx="110" cy="110" r="64" fill="#fef3c7" stroke="#ea580c" stroke-width="2" />
-          <g class="thali-item ti-1">
-            <circle cx="80" cy="78" r="15" fill="#d97706" stroke="#1c0f07" stroke-width="2.5" />
-            <circle cx="80" cy="78" r="10.5" fill="#fbbf24" />
-            <circle cx="77" cy="75" r="2.2" fill="#c2410c" />
-          </g>
-          <g class="thali-item ti-2">
-            <circle cx="112" cy="68" r="15" fill="#c2410c" stroke="#1c0f07" stroke-width="2.5" />
-            <circle cx="112" cy="68" r="10.5" fill="#ea580c" />
-            <circle cx="115" cy="66" r="2.2" fill="#16a34a" />
-          </g>
-          <g class="thali-item ti-3">
-            <circle cx="143" cy="80" r="14" fill="#f59e0b" stroke="#1c0f07" stroke-width="2.5" />
-            <circle cx="143" cy="80" r="9.5" fill="#fffdf8" />
-            <circle cx="143" cy="80" r="2" fill="#ea580c" />
-          </g>
-          <g class="thali-item ti-4">
-            <circle cx="85" cy="126" r="23" fill="#f59e0b" stroke="#1c0f07" stroke-width="2.5" />
-            <circle cx="91" cy="131" r="22" fill="#fcd34d" stroke="#1c0f07" stroke-width="2.5" />
-            <circle cx="84" cy="126" r="2.5" fill="#c2410c" opacity="0.55" />
-            <circle cx="97" cy="135" r="2" fill="#c2410c" opacity="0.55" />
-            <circle cx="90" cy="141" r="1.8" fill="#c2410c" opacity="0.55" />
-          </g>
-          <g class="thali-item ti-5">
-            <ellipse cx="137" cy="128" rx="20" ry="17" fill="#fffaf0" stroke="#1c0f07" stroke-width="2.5" />
-            <path d="M132 126 Q137 118 143 125 Q138 131 132 126 Z" fill="#16a34a" />
-          </g>
-          <g class="thali-item ti-5">
-            <path d="M106 160 H134" stroke="#1c0f07" stroke-width="3.5" stroke-linecap="round" />
-            <ellipse cx="101" cy="160" rx="6" ry="3.8" fill="#1c0f07" />
-          </g>
-        </g>
-      </svg>
-
-      <div class="morph-text-wrap">
-        <span class="morph-kicker" id="curtainKicker">Switching Mode</span>
-        <span class="curtain-label" id="curtainLabel">Ahar • Nutrition</span>
-      </div>
-    </div>
+<body data-mode="vyayam" data-view="home">
+  <!-- Lightweight hidden curtain hook (keeps app.js switcher compatible without jarring full-screen animation) -->
+  <div class="mode-curtain" id="modeCurtain" aria-hidden="true" hidden>
+    <span id="curtainKicker"></span>
+    <span id="curtainLabel"></span>
   </div>
 
-  <!-- Layered Desi Background Vectors (auto-paused during camera/eco) -->
+  <!-- Minimalist Ambient Backdrop (subtle warm tone + faint paper texture only) -->
   <div class="akhada-bg" id="akhadaBg" aria-hidden="true">
-    <div class="bg-aurora aurora-1"></div>
-    <div class="bg-aurora aurora-2"></div>
     <div class="bg-grain"></div>
-
-    <!-- 1. Sacred Solar Mandala Halo -->
-    <svg class="bg-mandala" viewBox="0 0 440 440" fill="none">
-      <circle cx="220" cy="220" r="204" stroke="currentColor" stroke-width="1" stroke-dasharray="3 10" />
-      <circle cx="220" cy="220" r="168" stroke="currentColor" stroke-width="1.2" />
-      <circle cx="220" cy="220" r="126" stroke="currentColor" stroke-width="1" stroke-dasharray="6 8" />
-      <circle cx="220" cy="220" r="82" stroke="currentColor" stroke-width="1.1" />
-      <g stroke="currentColor" stroke-width="1.15" opacity="0.8">
-        <path d="M220 16 L236 96 L220 124 L204 96 Z" />
-        <path d="M220 424 L236 344 L220 316 L204 344 Z" />
-        <path d="M16 220 L96 236 L124 220 L96 204 Z" />
-        <path d="M424 220 L344 236 L316 220 L344 204 Z" />
-        <path d="M76 76 L142 122 L144 144 L122 142 Z" />
-        <path d="M364 76 L298 122 L296 144 L318 142 Z" />
-        <path d="M76 364 L142 318 L144 296 L122 298 Z" />
-        <path d="M364 364 L298 318 L296 296 L318 298 Z" />
-      </g>
-    </svg>
-
-    <!-- 2. Traditional Toran Arch -->
-    <svg class="bg-arch" viewBox="0 0 900 440" fill="none">
-      <path d="M40 440 V206 C40 96 220 74 450 20 C680 74 860 96 860 206 V440" stroke="currentColor" stroke-width="1.8" />
-      <path d="M96 440 V226 C96 132 250 112 450 64 C650 112 804 132 804 226 V440" stroke="currentColor" stroke-width="1.25" stroke-dasharray="6 9" />
-      <circle cx="450" cy="20" r="5" fill="currentColor" />
-    </svg>
-
-    <!-- 3. Carved Akhada Gada (Vyayam) -->
-    <svg class="bg-element bg-vyayam-motif bg-gada" viewBox="0 0 180 420" fill="none">
-      <rect x="82" y="18" width="16" height="240" rx="8" fill="currentColor" />
-      <rect x="74" y="14" width="32" height="14" rx="7" fill="currentColor" />
-      <circle cx="90" cy="318" r="68" fill="currentColor" />
-      <path d="M42 292 Q90 318 138 292 M34 320 Q90 346 146 320 M46 348 Q90 370 134 348" stroke="var(--bg)" stroke-width="4" stroke-linecap="round" opacity="0.55" />
-    </svg>
-
-    <!-- 4. Crossed Mugdar (Vyayam) -->
-    <svg class="bg-element bg-vyayam-motif bg-mugdar" viewBox="0 0 220 360" fill="none">
-      <g transform="rotate(-14 75 180)">
-        <circle cx="75" cy="40" r="14" fill="currentColor" />
-        <rect x="68" y="48" width="14" height="54" rx="6" fill="currentColor" />
-        <path d="M58 102 C46 155 42 240 50 310 C54 328 96 328 100 310 C108 240 104 155 92 102 Z" fill="currentColor" />
-      </g>
-      <g transform="rotate(14 145 190)" opacity="0.72">
-        <circle cx="145" cy="48" r="14" fill="currentColor" />
-        <rect x="138" y="56" width="14" height="54" rx="6" fill="currentColor" />
-        <path d="M128 110 C116 163 112 248 120 318 C124 336 166 336 170 318 C178 248 174 163 162 110 Z" fill="currentColor" />
-      </g>
-    </svg>
-
-    <!-- 5. Traditional Akhada Nal Stone Ring (Vyayam) -->
-    <svg class="bg-element bg-vyayam-motif bg-nal" viewBox="0 0 200 200" fill="none">
-      <circle cx="100" cy="100" r="76" stroke="currentColor" stroke-width="26" />
-      <circle cx="100" cy="100" r="76" stroke="var(--bg)" stroke-width="2" stroke-dasharray="10 14" opacity="0.5" />
-      <rect x="78" y="88" width="44" height="24" rx="8" fill="currentColor" />
-    </svg>
-
-    <!-- 6. Temple Diya Flame (Top-Left) -->
-    <svg class="bg-element bg-diya" viewBox="0 0 180 180" fill="none">
-      <path class="diya-flame" d="M90 22 C106 48, 108 72, 90 92 C72 72, 74 48, 90 22 Z" fill="currentColor" />
-      <path d="M36 108 C46 138, 134 138, 144 108 C122 114, 58 114, 36 108 Z" stroke="currentColor" stroke-width="4" fill="currentColor" fill-opacity="0.35" />
-      <path d="M62 142 H118" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
-      <circle cx="90" cy="58" r="46" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 8" opacity="0.6" />
-    </svg>
-
-    <!-- 7. Sacred Lotus Crest (Bottom-Right) -->
-    <svg class="bg-element bg-lotus" viewBox="0 0 240 150" fill="none">
-      <path d="M120 16 C136 54, 138 98, 120 132 C102 98, 104 54, 120 16 Z" fill="currentColor" />
-      <path d="M120 132 C82 112, 62 80, 68 44 C92 60, 106 90, 120 132 Z" fill="currentColor" opacity="0.78" />
-      <path d="M120 132 C158 112, 178 80, 172 44 C148 60, 134 90, 120 132 Z" fill="currentColor" opacity="0.78" />
-      <path d="M120 132 C66 132, 32 110, 20 80 C52 84, 88 102, 120 132 Z" fill="currentColor" opacity="0.5" />
-      <path d="M120 132 C174 132, 208 110, 220 80 C188 84, 152 102, 120 132 Z" fill="currentColor" opacity="0.5" />
-    </svg>
-
-    <!-- 8. Brass Thali Outline (Ahar) -->
-    <svg class="bg-element bg-ahar-motif bg-thali-outline" viewBox="0 0 260 260" fill="none">
-      <circle cx="130" cy="130" r="110" stroke="currentColor" stroke-width="3" />
-      <circle cx="130" cy="130" r="94" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 8" />
-      <circle cx="88" cy="86" r="24" stroke="currentColor" stroke-width="2.5" />
-      <circle cx="138" cy="72" r="22" stroke="currentColor" stroke-width="2.5" />
-      <circle cx="184" cy="96" r="22" stroke="currentColor" stroke-width="2.5" />
-      <circle cx="104" cy="158" r="34" stroke="currentColor" stroke-width="2.5" />
-      <ellipse cx="168" cy="162" rx="28" ry="22" stroke="currentColor" stroke-width="2.5" />
-    </svg>
-
-    <!-- 9. Wheat & Millet Stalk (Ahar) -->
-    <svg class="bg-element bg-ahar-motif bg-grain-stalk" viewBox="0 0 140 340" fill="none">
-      <path d="M70 326 C68 230, 74 140, 70 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-      <ellipse cx="50" cy="84" rx="14" ry="26" transform="rotate(-32 50 84)" fill="currentColor" opacity="0.7" />
-      <ellipse cx="90" cy="108" rx="14" ry="26" transform="rotate(32 90 108)" fill="currentColor" opacity="0.7" />
-      <ellipse cx="48" cy="144" rx="14" ry="26" transform="rotate(-32 48 144)" fill="currentColor" opacity="0.7" />
-      <ellipse cx="92" cy="172" rx="14" ry="26" transform="rotate(32 92 172)" fill="currentColor" opacity="0.7" />
-      <ellipse cx="50" cy="206" rx="13" ry="24" transform="rotate(-30 50 206)" fill="currentColor" opacity="0.55" />
-      <ellipse cx="90" cy="232" rx="13" ry="24" transform="rotate(30 90 232)" fill="currentColor" opacity="0.55" />
-    </svg>
-
-    <!-- Floating Saffron & Marigold Embers -->
-    <span class="mote m1"></span>
-    <span class="mote m2"></span>
-    <span class="mote m3"></span>
-    <span class="mote m4"></span>
-    <span class="mote m5"></span>
-    <span class="mote m6"></span>
-    <span class="mote m7"></span>
-    <span class="mote m8"></span>
   </div>
 
   <!-- Minimalist Top Navigation -->
@@ -213,8 +45,21 @@
         <span class="brand-wordmark"><strong>Swasthya</strong></span>
       </a>
 
+      <!-- Clean 3-Tab Switcher: Home (Shareera) • Vyayam • Ahar -->
+      <nav class="realm-switch realm-switch-3" role="tablist" aria-label="Primary Navigation">
+        <span class="realm-thumb" id="realmThumb" hidden></span>
+        <button type="button" class="realm-btn active" id="modeHomeBtn" data-target="home" role="tab" aria-selected="true">
+          <span>Home</span>
+        </button>
+        <button type="button" class="realm-btn" id="modeVyayamBtn" data-target="vyayam" role="tab" aria-selected="false">
+          <span>Vyayam</span>
+        </button>
+        <button type="button" class="realm-btn" id="modeAharBtn" data-target="ahar" role="tab" aria-selected="false">
+          <span>Ahar</span>
+        </button>
+      </nav>
+
       <div class="topbar-controls">
-        <!-- Light / System / Dark Theme Switch -->
         <div class="theme-switch" id="themeSwitch" role="group" aria-label="Color Theme">
           <button type="button" class="theme-btn" data-theme-choice="light" title="Light Mode" aria-label="Light Mode">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -226,29 +71,11 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           </button>
         </div>
-
-        <!-- Vyayam <-> Ahar Kinetic Switcher -->
-        <div class="realm-switch" role="tablist" aria-label="Switch between Vyayam and Ahar">
-          <span class="realm-thumb" id="realmThumb"></span>
-          <button type="button" class="realm-btn active" id="modeVyayamBtn" data-target="vyayam" role="tab" aria-selected="true">
-            <svg class="realm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11" />
-            </svg>
-            <span>Vyayam</span>
-          </button>
-          <button type="button" class="realm-btn" id="modeAharBtn" data-target="ahar" role="tab" aria-selected="false">
-            <svg class="realm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 11h18a9 9 0 0 1-18 0Z" />
-              <path d="M8 20h8M12 11V6c0-1.7 1.3-3 3-3" />
-            </svg>
-            <span>Ahar</span>
-          </button>
-        </div>
       </div>
     </div>
   </header>
 
-  <!-- ==================== SHARED TODAY HEADER + 7-DAY WEEK STRIP ==================== -->
+  <!-- ==================== QUIET GREETING BAR + COLLAPSIBLE WEEK STRIP ==================== -->
   <section class="today-header container" aria-label="Today Overview">
     <div class="today-top-row">
       <div class="greeting-identity">
@@ -256,56 +83,188 @@
           <span id="greetingAvatar">S</span>
         </button>
         <div class="greeting-stack">
-          <span class="greeting-kicker">Swasthya • Daily Discipline</span>
           <h1 class="today-greeting">Namaste, <span class="accent-text" id="greetingName">Sadhak</span></h1>
-          <p class="today-date-sub" id="todayDateSub">Today</p>
+          <button type="button" class="date-toggle-pill" id="toggleWeekStripBtn" aria-expanded="false" aria-controls="weekStripWrap">
+            <span class="today-date-sub" id="todayDateSub">Today</span>
+            <span class="date-caret" aria-hidden="true">▾</span>
+          </button>
         </div>
       </div>
 
       <div class="today-header-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="jumpTodayBtn" hidden>Today</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="openAnalyticsBtn" aria-label="Open Analytics & Graphs">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;">
-            <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
-          </svg>
-          <span>Graphs</span>
-        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="openAnalyticsBtn" aria-label="Open Analytics & Graphs">Graphs</button>
         <button type="button" class="btn btn-ghost btn-sm" id="openDaySummaryBtn">Summary</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="openCalendarBtn" aria-label="Open Monthly Calendar">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;">
-            <rect x="3" y="4" width="18" height="18" rx="3" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-          <span>Month</span>
-        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="openCalendarBtn" aria-label="Open Monthly Calendar">Month</button>
       </div>
     </div>
 
-    <div class="week-strip-bar">
-      <button type="button" class="week-nav-btn" id="prevWeekBtn" aria-label="Previous week">‹</button>
-      <div class="week-strip" id="weekStrip"></div>
-      <button type="button" class="week-nav-btn" id="nextWeekBtn" aria-label="Next week">›</button>
+    <div class="week-strip-wrap" id="weekStripWrap" hidden>
+      <div class="week-strip-bar">
+        <button type="button" class="week-nav-btn" id="prevWeekBtn" aria-label="Previous week">‹</button>
+        <div class="week-strip" id="weekStrip"></div>
+        <button type="button" class="week-nav-btn" id="nextWeekBtn" aria-label="Next week">›</button>
+      </div>
     </div>
   </section>
 
-  <!-- ==================== VIEW 1: VYAYAM TODAY DASHBOARD ==================== -->
-  <main id="vyayamView" class="realm-view active-view">
+  <!-- ==================== VIEW 0: HOME (SHAREERA HUB + 3D STAGE) ==================== -->
+  <main id="homeView" class="realm-view active-view">
+    <section class="home-shell container">
+      <div class="home-grid">
+        <!-- Left / Centerpiece: Reserved 3D Revolving Physique Stage (Phase 2) -->
+        <div class="physique-stage-card" id="physiqueStageHost">
+          <div class="physique-stage-top">
+            <span class="kicker-quiet">Shareera • Interactive Atlas</span>
+            <span class="physique-gender-pill" id="homeGenderBadge">Male Model</span>
+          </div>
+
+          <div class="physique-canvas-mount" id="physiqueCanvasMount">
+            <!-- Faint Desi Mandala Floor Halo behind 3D model -->
+            <svg class="stage-mandala" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+              <circle cx="180" cy="180" r="158" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 9" />
+              <circle cx="180" cy="180" r="124" stroke="currentColor" stroke-width="0.9" />
+              <circle cx="180" cy="180" r="88" stroke="currentColor" stroke-width="0.8" stroke-dasharray="5 8" />
+            </svg>
+            <div class="stage-placeholder" id="physiquePlaceholder">
+              <img src="./logo.svg" alt="" class="stage-placeholder-emblem" />
+              <p class="stage-placeholder-title">3D Physique Stage Ready</p>
+              <small>Revolving interactive anatomy loads here in Phase 2. Tap any muscle to inspect form cues &amp; log sets.</small>
+            </div>
+          </div>
+
+          <div class="physique-stage-foot">
+            <span class="muted">Drag to orbit • Tap any muscle</span>
+            <button type="button" class="text-action-btn" id="homeOpenVyayamBtn">Go to Vyayam ›</button>
+          </div>
+        </div>
+
+        <!-- Right Column: Calm Daily Rings + 1-Tap Actions -->
+        <div class="home-side-stack">
+          <div class="minimal-card home-rings-card">
+            <div class="minimal-card-head">
+              <div>
+                <span class="kicker-quiet">Daily Balance</span>
+                <h2 class="minimal-title">Today at a Glance</h2>
+              </div>
+              <span class="streak-pill" id="homeStreakMirror">0d Streak</span>
+            </div>
+
+            <div class="home-rings-row">
+              <!-- Ring 1: Calories -->
+              <div class="ring-metric">
+                <div class="ring-wrap">
+                  <svg class="ring-svg" viewBox="0 0 88 88">
+                    <circle class="ring-track" cx="44" cy="44" r="36" />
+                    <circle class="ring-fill ring-kcal" id="homeKcalArc" cx="44" cy="44" r="36" />
+                  </svg>
+                  <strong class="ring-val" id="homeKcalVal">0</strong>
+                </div>
+                <span class="ring-label">Calories</span>
+                <small class="ring-sub" id="homeKcalSub">/ 2400 kcal</small>
+              </div>
+
+              <!-- Ring 2: Protein -->
+              <div class="ring-metric">
+                <div class="ring-wrap">
+                  <svg class="ring-svg" viewBox="0 0 88 88">
+                    <circle class="ring-track" cx="44" cy="44" r="36" />
+                    <circle class="ring-fill ring-pro" id="homeProArc" cx="44" cy="44" r="36" />
+                  </svg>
+                  <strong class="ring-val" id="homeProVal">0g</strong>
+                </div>
+                <span class="ring-label">Protein</span>
+                <small class="ring-sub" id="homeProSub">/ 150g</small>
+              </div>
+
+              <!-- Ring 3: Hydration -->
+              <div class="ring-metric">
+                <div class="ring-wrap">
+                  <svg class="ring-svg" viewBox="0 0 88 88">
+                    <circle class="ring-track" cx="44" cy="44" r="36" />
+                    <circle class="ring-fill ring-water" id="homeWaterArc" cx="44" cy="44" r="36" />
+                  </svg>
+                  <strong class="ring-val" id="homeWaterVal">0L</strong>
+                </div>
+                <span class="ring-label">Jal</span>
+                <small class="ring-sub" id="homeWaterSub">/ 3.0L</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1-Tap Quick Actions -->
+          <div class="minimal-card home-actions-card">
+            <span class="kicker-quiet">Quick Log</span>
+            <div class="home-quick-grid">
+              <button type="button" class="quick-tile" id="homeQuickWorkoutBtn">
+                <span class="quick-tile-icon">+</span>
+                <div>
+                  <strong>Log Workout</strong>
+                  <small>Sets, reps or AI posture</small>
+                </div>
+              </button>
+              <button type="button" class="quick-tile" id="homeQuickMealBtn">
+                <span class="quick-tile-icon">+</span>
+                <div>
+                  <strong>Log Meal</strong>
+                  <small>Search Indian &amp; global foods</small>
+                </div>
+              </button>
+              <button type="button" class="quick-tile quick-tile-water" id="homeQuickWaterBtn" data-quick-water="250">
+                <span class="quick-tile-icon">+</span>
+                <div>
+                  <strong>+250 ml Jal</strong>
+                  <small id="homeWaterQuickSub">Tap to add a glass</small>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiet Today Activity Pulse -->
+          <div class="minimal-card home-pulse-card">
+            <div class="minimal-card-head">
+              <span class="kicker-quiet">Today's Discipline</span>
+              <button type="button" class="text-action-btn" id="homeOpenAharBtn">View Ahar ›</button>
+            </div>
+            <div class="home-pulse-stats">
+              <div class="pulse-item">
+                <strong id="homeSetsCount">0</strong>
+                <span>Sets Logged</span>
+              </div>
+              <div class="pulse-divider"></div>
+              <div class="pulse-item">
+                <strong id="homeMealsCount">0</strong>
+                <span>Meals Logged</span>
+              </div>
+              <div class="pulse-divider"></div>
+              <div class="pulse-item">
+                <strong id="homeKcalLeft">0</strong>
+                <span>kcal Left</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== VIEW 1: VYAYAM (CLEAN TRAINING VIEW) ==================== -->
+  <main id="vyayamView" class="realm-view" hidden>
     <section class="dash-section container">
       <div class="today-card vyayam-status-card">
         <div class="today-card-head">
           <div>
             <span class="angle-badge">Vyayam • Training</span>
-            <h2 class="card-display-title">Today's Vyayam</h2>
+            <h2 class="card-display-title">Today's Training</h2>
           </div>
           <span class="streak-pill" id="vyStreakPill">0d Streak</span>
         </div>
 
         <div class="log-kpi-strip" id="vyTodayKpis"></div>
 
-        <!-- Inline Quick Hydration Bar -->
         <div class="dash-hydration-strip" id="vyHydrationStrip">
           <div class="dash-hydro-info">
-            <span>Jal • Hydration</span>
+            <span>Jal</span>
             <strong id="vyWaterText">0 / 3000 ml</strong>
           </div>
           <div class="dash-hydro-track"><i id="vyWaterFill" style="width:0%"></i></div>
@@ -313,13 +272,12 @@
         </div>
 
         <div class="today-actions">
-          <button type="button" class="btn btn-primary" id="openExercisePickerBtn">Start AI Posture</button>
+          <button type="button" class="btn btn-primary" id="openQuickLogBtn">+ Log Set</button>
           <button type="button" class="btn btn-haldi" id="openWorkoutBuilderBtn">My Workouts</button>
-          <button type="button" class="btn btn-ghost" id="openQuickLogBtn">+ Quick Log</button>
+          <button type="button" class="btn btn-ghost" id="openExercisePickerBtn">AI Posture</button>
         </div>
       </div>
 
-      <!-- Saved Custom Workouts (1-Tap Start or Log) -->
       <div class="dash-sub-block">
         <div class="dash-sub-head">
           <h3>Saved Workouts</h3>
@@ -328,7 +286,6 @@
         <div class="saved-routines-strip" id="vySavedRoutinesRow"></div>
       </div>
 
-      <!-- Today's Logged Workouts -->
       <div class="today-card feed-card">
         <div class="dash-sub-head">
           <h3 id="vyFeedDateLabel">Logged Today</h3>
@@ -338,14 +295,14 @@
     </section>
   </main>
 
-  <!-- ==================== VIEW 2: AHAR TODAY DASHBOARD ==================== -->
+  <!-- ==================== VIEW 2: AHAR (CLEAN NUTRITION VIEW) ==================== -->
   <main id="aharView" class="realm-view" hidden>
     <section class="dash-section container">
       <div class="today-card ahar-status-card">
         <div class="today-card-head">
           <div>
             <span class="angle-badge">Ahar • Nourishment</span>
-            <h2 class="card-display-title">Today's Ahar</h2>
+            <h2 class="card-display-title">Today's Nutrition</h2>
           </div>
           <span class="streak-pill" id="ahRemainingPill">0 kcal left</span>
         </div>
@@ -353,10 +310,9 @@
         <div class="ahar-progress-panel" id="ahProgressPanel"></div>
         <div class="macro-mini-strip" id="ahMacroPills"></div>
 
-        <!-- Inline Quick Hydration Bar -->
         <div class="dash-hydration-strip" style="margin-top:12px;">
           <div class="dash-hydro-info">
-            <span>Jal • Hydration</span>
+            <span>Jal</span>
             <strong id="ahWaterText">0 / 3000 ml</strong>
           </div>
           <div class="dash-hydro-track"><i id="ahWaterFill" style="width:0%"></i></div>
@@ -364,9 +320,9 @@
         </div>
 
         <div class="today-actions">
-          <button type="button" class="btn btn-primary" id="openFoodScannerBtn">Scan Plate AI</button>
-          <button type="button" class="btn btn-haldi" id="openFoodExplorerBtn">Log Food</button>
+          <button type="button" class="btn btn-primary" id="openFoodExplorerBtn">+ Log Food</button>
           <button type="button" class="btn btn-ghost" id="openMealBuilderBtn">Meal Builder</button>
+          <button type="button" class="btn btn-haldi mobile-scanner-btn" id="openFoodScannerBtn">Scan Plate AI</button>
         </div>
       </div>
 
@@ -381,8 +337,7 @@
   </main>
 
   <footer class="footer container">
-    <span class="footer-ornament" aria-hidden="true"></span>
-    <p>Swasthya • Vyayam &amp; Ahar</p>
+    <p>Swasthya</p>
   </footer>
 
   <!-- ==================== FOCUS SHEET 1: CLEAN EXERCISE PICKER ==================== -->
