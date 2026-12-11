@@ -1,3 +1,73 @@
+/* =========================================================
+   SWASTHYA DESIGN SYSTEM — KHADI (LIGHT) & SHILA (DARK)
+   ========================================================= */
+:root {
+  --bg-primary: #FAF6F0;       /* Warm Parchment / Khadi */
+  --bg-surface: #F2ECE1;       /* Sandstone Card */
+  --bg-elevated: #EAE2D3;      /* Hover / Input Surface */
+  --text-primary: #1C1917;     /* Ink Charcoal */
+  --text-secondary: #57534E;   /* Muted Stone */
+  --accent-primary: #C84B31;   /* Terracotta / Sindoor */
+  --accent-secondary: #B8860B; /* Ochre / Haldi */
+  --accent-recovery: #2E6F5E;  /* Neem / Verdigris */
+  --border-hairline: rgba(28, 25, 23, 0.12);
+
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-devanagari: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+}
+
+[data-theme="dark"],
+body.dark,
+body.dark-theme,
+.dark-mode {
+  --bg-primary: #121110;       /* Deep Basalt / Shila */
+  --bg-surface: #1C1A18;       /* Charcoal Stone */
+  --bg-elevated: #262320;      /* Elevated Stone */
+  --text-primary: #EDE7DC;     /* Warm Ivory */
+  --text-secondary: #A8A29E;   /* Ash Stone */
+  --accent-primary: #D95D39;   /* Burnt Terracotta */
+  --accent-secondary: #C9A25B; /* Burnished Brass */
+  --accent-recovery: #4A9E86;  /* Muted Jade */
+  --border-hairline: rgba(237, 231, 220, 0.12);
+}
+
+/* Base Typography & Surface Reset */
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+}
+
+/* Prevent Jitter on Macros, Weights, Reps & Timers */
+input[type="number"],
+table td,
+table th,
+.tabular-nums,
+[data-numeric],
+.macro-value,
+.timer-display,
+.stat-value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Sanskrit Subtitle Styling */
+.sanskrit-subtitle {
+  font-family: var(--font-devanagari);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+/* Tactile 1px Hairline Cards */
+.swasthya-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+}
 /* ==================== SWASTHYA DESIGN SYSTEM: OPTIMIZED 60FPS LIGHT & DARK ==================== */
 :root,
 html[data-theme="light"] {
