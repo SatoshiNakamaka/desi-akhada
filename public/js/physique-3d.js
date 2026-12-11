@@ -1,13 +1,21 @@
 // Swasthya Shareera — Interactive 3D Revolving Physique (Three.js)
-// Auto-loads public/models/{male|female}-physique.glb if present; otherwise renders
-// a sculpted minimalist athletic physique with 14 clickable muscle groups.
+// Auto-loads public/models/{male|female}-physique.glb if present (supporting both
+// textured single-mesh GLBs via 3D anatomical zone mapping and 14-mesh segmented GLBs);
+// falls back to a sculpted procedural physique when a GLB file is not yet added.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MUSCLE_ATLAS, resolveMuscleId, getWeeklyMuscleStats } from './muscle-data.js';
 
 const PROFILE_KEY = 'desi_akhada_profile_v1';
+
+// Flip to -1 if a generated single-mesh GLB faces -Z (front/back muscles swapped)
+const GLB_FRONT_Z = {
+  male: 1,
+  female: 1
+};
 
 function getProfileGender() {
   try {
@@ -33,7 +41,8 @@ function getThemePalette() {
       keyLight: 0xfff3e0,
       rimLight: 0xf06529,
       fillLight: 0x7c8aa6,
-      ambientIntensity: 0.78
+      ambientIntensity: 0.78,
+      envIntensity: 0.58
     };
   }
   return {
@@ -47,11 +56,115 @@ function getThemePalette() {
     keyLight: 0xfffaf0,
     rimLight: 0xea580c,
     fillLight: 0xbad0e6,
-    ambientIntensity: 0.92
+    ambientIntensity: 0.92,
+    envIntensity: 0.72
   };
 }
 
-// Sculpted procedural athletic physique (male & female proportions) with 14 clickable muscle groups
+function createPedestalRing(palette) {
+  const ringGeo = new THREE.TorusGeometry(0.46, 0.008, 12, 64);
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: palette.pedestalColor,
+    emissive: palette.pedestalColor,
+    emissiveIntensity: 0.25,
+    roughness: 0.4,
+    transparent: true,
+    opacity: 0.55
+  });
+  const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+  ringMesh.rotation.x = Math.PI / 2;
+  return { ringMesh, ringMat };
+}
+
+// Maps a vertex on a standing A-pose single-mesh GLB into one of the 14 muscle groups
+// ny: 0 (feet) .. 1 (crown/hair bun), ax: |x| / height, nz: surface normal Z facing front (+1)
+function classifySingleMeshVertex(ny, ax, nz) {
+  // Head, hair bun, and feet are non-clickable
+  if (ny > 0.825 || ny < 0.055) return null;
+
+  // Arms (separated laterally from torso in A-pose)
+  if (ny >= 0.72 && ny <= 0.825 && ax >= 0.085) return 'shoulders';
+  if (ny >= 0.59 && ny < 0.72 && ax >= 0.115) {
+    return nz >= -0.05 ? 'biceps' : 'triceps';
+  }
+  if (ny >= 0.44 && ny < 0.59 && ax >= 0.145) {
+    if (ax > 0.238 && ny < 0.49) return null; // hands
+    return 'forearms';
+  }
+
+  // Neck & Traps
+  if (ny >= 0.755 && ny <= 0.825) {
+    if (ax < 0.044 && nz > 0.25) return null; // throat/front neck
+    return 'traps';
+  }
+
+  // Chest & Lats
+  if (ny >= 0.645 && ny < 0.755) {
+    if (nz >= 0.05) return 'chest';
+    if (ny >= 0.725 && ax < 0.072) return 'traps';
+    return 'lats';
+  }
+
+  // Core (Abs, Obliques, Lower Back)
+  if (ny >= 0.525 && ny < 0.645) {
+    if (nz < -0.25) return 'lower_back';
+    if (ax >= 0.062 && nz < 0.65) return 'obliques';
+    return 'abs';
+  }
+
+  // Glutes & Pelvis
+  if (ny >= 0.445 && ny < 0.525) {
+    if (nz < -0.1) return 'glutes';
+    return ny >= 0.495 ? 'abs' : 'quads';
+  }
+
+  // Thighs
+  if (ny >= 0.255 && ny < 0.445) {
+    return nz >= -0.05 ? 'quads' : 'hamstrings';
+  }
+
+  // Lower Legs
+  return 'calves';
+}
+
+// Injects a subtle emissive highlight channel into an existing PBR material without touching its textures
+function attachMuscleHighlightShader(material, palette) {
+  const uniforms = {
+    uHighlightColor: { value: new THREE.Color(palette.hoverColor) },
+    uHighlightStrength: { value: 0.0 }
+  };
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uHighlightColor = uniforms.uHighlightColor;
+    shader.uniforms.uHighlightStrength = uniforms.uHighlightStrength;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float aMuscleHighlight;\nvarying float vMuscleHighlight;'
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvMuscleHighlight = aMuscleHighlight;'
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uHighlightColor;\nuniform float uHighlightStrength;\nvarying float vMuscleHighlight;'
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uHighlightColor * (vMuscleHighlight * uHighlightStrength);'
+      );
+  };
+
+  material.customProgramCacheKey = () => 'swasthya-muscle-highlight-v1';
+  material.needsUpdate = true;
+  return uniforms;
+}
+
+// Sculpted procedural athletic physique fallback (male & female proportions)
 function buildSculptedPhysique(gender, palette) {
   const isFemale = gender === 'female';
   const root = new THREE.Group();
@@ -65,7 +178,6 @@ function buildSculptedPhysique(gender, palette) {
   });
   allMaterials.push(baseMat);
 
-  // Separate material per muscle group so hovering/selecting highlights both left & right sides cleanly
   const muscleMatMap = new Map();
   function getMuscleMaterial(muscleId) {
     if (!muscleMatMap.has(muscleId)) {
@@ -106,47 +218,36 @@ function buildSculptedPhysique(gender, palette) {
   const sphere = new THREE.SphereGeometry(1, 28, 22);
   const capsule = new THREE.CapsuleGeometry(1, 1.2, 12, 22);
 
-  // Proportion factors
-  const shW = isFemale ? 0.25 : 0.305;   // Shoulder width
+  const shW = isFemale ? 0.25 : 0.305;
   const chestW = isFemale ? 0.175 : 0.21;
   const waistW = isFemale ? 0.145 : 0.175;
   const hipW = isFemale ? 0.195 : 0.165;
   const legX = isFemale ? 0.125 : 0.12;
   const armS = isFemale ? 0.82 : 1.0;
 
-  // ==================== BASE STRUCTURAL CORE (NON-CLICKABLE) ====================
-  // Head & Neck
+  // Base core
   addPart(sphere, { pos: [0, 1.66, 0.01], scale: [0.115, 0.145, 0.125] });
   addPart(new THREE.CylinderGeometry(0.056, 0.068, 0.14, 20), { pos: [0, 1.49, -0.005] });
-
-  // Inner ribcage & pelvis armature (gives seamless silhouette between muscle groups)
   addPart(sphere, { pos: [0, 1.22, -0.01], scale: [chestW * 0.98, 0.23, 0.135] });
   addPart(sphere, { pos: [0, 0.94, 0], scale: [waistW * 0.92, 0.16, 0.11] });
   addPart(sphere, { pos: [0, 0.78, -0.01], scale: [hipW * 0.98, 0.13, 0.125] });
-
-  // Knees, Ankles, Feet & Hands
   addMirror(sphere, { pos: [legX, 0.35, 0.015], scale: [0.062, 0.065, 0.065] });
   addMirror(sphere, { pos: [legX, 0.04, 0.055], scale: [0.052, 0.036, 0.115] });
   addMirror(sphere, { pos: [shW + 0.105, 0.72, 0.03], scale: [0.038 * armS, 0.068 * armS, 0.045 * armS], rot: [0, 0, -0.06] });
 
-  // ==================== 14 CLICKABLE MUSCLE GROUPS ====================
-  // 1. Chest (Pectorals)
+  // 14 Clickable muscle groups
   addMirror(sphere, {
     muscleId: 'chest',
     pos: [isFemale ? 0.088 : 0.102, isFemale ? 1.255 : 1.275, isFemale ? 0.118 : 0.112],
     scale: isFemale ? [0.088, 0.078, 0.068] : [0.112, 0.086, 0.062],
     rot: [0.12, 0.24, -0.08]
   });
-
-  // 2. Shoulders (Deltoids)
   addMirror(sphere, {
     muscleId: 'shoulders',
     pos: [shW, 1.335, 0.0],
     scale: [0.084 * armS, 0.095 * armS, 0.086 * armS],
     rot: [0, 0, -0.22]
   });
-
-  // 3. Upper Back & Traps
   addMirror(capsule, {
     muscleId: 'traps',
     pos: [0.095, 1.41, -0.045],
@@ -158,16 +259,12 @@ function buildSculptedPhysique(gender, palette) {
     pos: [0, 1.34, -0.105],
     scale: [isFemale ? 0.11 : 0.14, 0.105, 0.055]
   });
-
-  // 4. Lats (Back Width)
   addMirror(sphere, {
     muscleId: 'lats',
     pos: [isFemale ? 0.135 : 0.168, 1.18, -0.075],
     scale: [isFemale ? 0.085 : 0.108, 0.185, 0.075],
     rot: [0.08, -0.42, 0.22]
   });
-
-  // 5. Lower Back (Erectors)
   addMirror(capsule, {
     muscleId: 'lower_back',
     pos: [0.056, 0.97, -0.092],
@@ -175,7 +272,6 @@ function buildSculptedPhysique(gender, palette) {
     rot: [-0.08, 0, -0.06]
   });
 
-  // 6. Abs (Sculpted Core Segments)
   const abRows = [
     { y: 1.12, s: [0.054, 0.046, 0.036] },
     { y: 1.03, s: [0.052, 0.045, 0.036] },
@@ -188,70 +284,53 @@ function buildSculptedPhysique(gender, palette) {
       scale: isFemale ? [row.s[0] * 0.86, row.s[1] * 0.92, row.s[2] * 0.85] : row.s
     });
   }
-  // Lower abs
   addPart(sphere, {
     muscleId: 'abs',
     pos: [0, 0.855, 0.1],
     scale: [isFemale ? 0.072 : 0.082, 0.055, 0.038]
   });
-
-  // 7. Obliques (Side Core)
   addMirror(capsule, {
     muscleId: 'obliques',
     pos: [waistW * 0.96, 0.985, 0.025],
     scale: [0.046, 0.095, 0.068],
     rot: [0, 0.25, isFemale ? 0.18 : 0.08]
   });
-
-  // 8. Biceps (Anterior Upper Arm)
   addMirror(capsule, {
     muscleId: 'biceps',
     pos: [shW + 0.052, 1.135, 0.028],
     scale: [0.047 * armS, 0.095, 0.048 * armS],
     rot: [0.05, 0, -0.14]
   });
-
-  // 9. Triceps (Posterior Upper Arm)
   addMirror(capsule, {
     muscleId: 'triceps',
     pos: [shW + 0.054, 1.14, -0.026],
     scale: [0.049 * armS, 0.105, 0.05 * armS],
     rot: [-0.04, 0, -0.14]
   });
-
-  // 10. Forearms
   addMirror(capsule, {
     muscleId: 'forearms',
     pos: [shW + 0.088, 0.895, 0.015],
     scale: [0.042 * armS, 0.108, 0.044 * armS],
     rot: [0.1, 0, -0.11]
   });
-
-  // 11. Glutes
   addMirror(sphere, {
     muscleId: 'glutes',
     pos: [isFemale ? 0.098 : 0.088, 0.74, isFemale ? -0.096 : -0.082],
     scale: isFemale ? [0.108, 0.118, 0.102] : [0.098, 0.105, 0.088],
     rot: [0.1, -0.15, 0]
   });
-
-  // 12. Quads (Anterior Thigh)
   addMirror(capsule, {
     muscleId: 'quads',
     pos: [legX + 0.008, 0.545, 0.036],
     scale: isFemale ? [0.082, 0.155, 0.076] : [0.088, 0.158, 0.082],
     rot: [0.03, 0, 0.04]
   });
-
-  // 13. Hamstrings (Posterior Thigh)
   addMirror(capsule, {
     muscleId: 'hamstrings',
     pos: [legX, 0.54, -0.038],
     scale: isFemale ? [0.076, 0.15, 0.07] : [0.08, 0.152, 0.074],
     rot: [-0.04, 0, 0.03]
   });
-
-  // 14. Calves (Lower Leg)
   addMirror(capsule, {
     muscleId: 'calves',
     pos: [legX, 0.2, -0.022],
@@ -259,30 +338,26 @@ function buildSculptedPhysique(gender, palette) {
     rot: [-0.06, 0, -0.02]
   });
 
-  // Subtle floating architectural pedestal ring beneath feet
-  const ringGeo = new THREE.TorusGeometry(0.46, 0.008, 12, 64);
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: palette.pedestalColor,
-    emissive: palette.pedestalColor,
-    emissiveIntensity: 0.25,
-    roughness: 0.4,
-    transparent: true,
-    opacity: 0.55
-  });
-  allMaterials.push(ringMat);
-  const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-  ringMesh.rotation.x = Math.PI / 2;
+  const { ringMesh, ringMat } = createPedestalRing(palette);
   ringMesh.position.y = 0.005;
+  allMaterials.push(ringMat);
   root.add(ringMesh);
-
-  // Center vertically around Y = 0 for smooth camera framing
   root.position.y = -0.9;
 
-  return { root, muscleMeshes, muscleMatMap, baseMat, ringMat, allMaterials };
+  return {
+    mode: 'procedural',
+    root,
+    muscleMeshes,
+    muscleMatMap,
+    baseMat,
+    ringMat,
+    allMaterials,
+    singleMeshZoneTargets: []
+  };
 }
 
-// Attempts to load optional Blender .glb from public/models/{gender}-physique.glb
-// Safely checks content-type so Cloudflare SPA HTML fallbacks never crash GLTFLoader
+// Loads public/models/{gender}-physique.glb if present
+// Preserves embedded PBR textures and automatically handles both segmented and single-mesh GLBs
 async function tryLoadCustomGlb(gender, palette) {
   const url = `./models/${gender}-physique.glb`;
   try {
@@ -299,54 +374,154 @@ async function tryLoadCustomGlb(gender, palette) {
       loader.parse(buffer, '', resolve, reject);
     });
 
-    const root = gltf.scene;
-    const muscleMeshes = [];
-    const muscleMatMap = new Map();
-    const allMaterials = [];
+    const modelScene = gltf.scene;
+    const wrapper = new THREE.Group();
+    wrapper.add(modelScene);
 
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: palette.baseColor,
-      roughness: 0.6,
-      metalness: 0.06
-    });
-    allMaterials.push(baseMat);
+    // Normalize model scale to height 1.78 and center around origin
+    modelScene.updateMatrixWorld(true);
+    const rawBox = new THREE.Box3().setFromObject(modelScene);
+    const rawSize = new THREE.Vector3();
+    const rawCenter = new THREE.Vector3();
+    rawBox.getSize(rawSize);
+    rawBox.getCenter(rawCenter);
 
-    root.traverse((obj) => {
+    const scale = 1.78 / Math.max(rawSize.y, 0.001);
+    modelScene.scale.setScalar(scale);
+    modelScene.position.set(
+      -rawCenter.x * scale,
+      -rawBox.min.y * scale - 0.89,
+      -rawCenter.z * scale
+    );
+    wrapper.updateMatrixWorld(true);
+
+    // Collect all meshes and detect whether this GLB is segmented (named muscles) or single-mesh
+    const meshes = [];
+    let namedMuscleCount = 0;
+    modelScene.traverse((obj) => {
       if (!obj.isMesh) return;
-      const muscleId = resolveMuscleId(obj.name) || resolveMuscleId(obj.parent?.name);
-      if (muscleId) {
-        if (!muscleMatMap.has(muscleId)) {
-          const mat = new THREE.MeshStandardMaterial({
-            color: palette.muscleColor,
-            emissive: 0x000000,
-            emissiveIntensity: 0,
-            roughness: 0.52,
-            metalness: 0.08
-          });
-          muscleMatMap.set(muscleId, mat);
-          allMaterials.push(mat);
-        }
-        obj.material = muscleMatMap.get(muscleId);
-        obj.userData.muscleId = muscleId;
-        muscleMeshes.push(obj);
-      } else {
-        obj.material = baseMat;
+      meshes.push(obj);
+      if (resolveMuscleId(obj.name) || resolveMuscleId(obj.parent?.name)) {
+        namedMuscleCount++;
       }
     });
 
-    // Normalize scale & center to height ~1.8 units
-    const box = new THREE.Box3().setFromObject(root);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-    const maxDim = Math.max(size.y, 0.001);
-    const scale = 1.78 / maxDim;
-    root.scale.setScalar(scale);
-    root.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+    const allMaterials = [];
+    const muscleMeshes = [];
+    const muscleMatMap = new Map();
+    const singleMeshZoneTargets = [];
 
-    return { root, muscleMeshes, muscleMatMap, baseMat, ringMat: null, allMaterials };
-  } catch {
+    const normBox = new THREE.Box3().setFromObject(modelScene);
+    const normSize = new THREE.Vector3();
+    const normCenter = new THREE.Vector3();
+    normBox.getSize(normSize);
+    normBox.getCenter(normCenter);
+    const frontSign = GLB_FRONT_Z[gender] ?? 1;
+
+    if (namedMuscleCount >= 3) {
+      // Multi-mesh segmented GLB (preserves PBR maps if present, tints emissive on hover/select)
+      for (const mesh of meshes) {
+        const muscleId = resolveMuscleId(mesh.name) || resolveMuscleId(mesh.parent?.name);
+        const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const hasTexture = Boolean(origMat?.map);
+
+        if (muscleId) {
+          let mat = muscleMatMap.get(muscleId);
+          if (!mat) {
+            mat = hasTexture
+              ? origMat.clone()
+              : new THREE.MeshStandardMaterial({
+                  color: palette.muscleColor,
+                  roughness: 0.52,
+                  metalness: 0.08
+                });
+            mat.userData.preserveTexture = hasTexture;
+            muscleMatMap.set(muscleId, mat);
+            allMaterials.push(mat);
+          }
+          mesh.material = mat;
+          mesh.userData.muscleId = muscleId;
+          muscleMeshes.push(mesh);
+        } else if (origMat) {
+          allMaterials.push(origMat);
+        }
+      }
+    } else {
+      // Single-mesh (or unsegmented) textured GLB: pre-classify vertices into 14 muscle zones
+      const vPos = new THREE.Vector3();
+      const vNorm = new THREE.Vector3();
+      const normalMat = new THREE.Matrix3();
+
+      for (const mesh of meshes) {
+        const geom = mesh.geometry;
+        const posAttr = geom.getAttribute('position');
+        if (!posAttr) continue;
+
+        if (!geom.getAttribute('normal')) {
+          geom.computeVertexNormals();
+        }
+        const normAttr = geom.getAttribute('normal');
+        const count = posAttr.count;
+        const vertexMuscles = new Array(count);
+        const highlightArray = new Float32Array(count);
+
+        normalMat.getNormalMatrix(mesh.matrixWorld);
+
+        for (let i = 0; i < count; i++) {
+          vPos.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+          vNorm.fromBufferAttribute(normAttr, i).applyMatrix3(normalMat).normalize();
+
+          const ny = (vPos.y - normBox.min.y) / Math.max(normSize.y, 0.001);
+          const ax = Math.abs(vPos.x - normCenter.x) / Math.max(normSize.y, 0.001);
+          const nz = vNorm.z * frontSign;
+
+          vertexMuscles[i] = classifySingleMeshVertex(ny, ax, nz);
+        }
+
+        const highlightAttr = new THREE.BufferAttribute(highlightArray, 1);
+        highlightAttr.setUsage(THREE.DynamicDrawUsage);
+        geom.setAttribute('aMuscleHighlight', highlightAttr);
+
+        const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: palette.baseColor, roughness: 0.6 });
+        if (mat.isMeshStandardMaterial) {
+          // Keep natural matte-satin skin finish on AI-generated PBR maps
+          mat.roughness = Math.max(mat.roughness ?? 0.6, 0.55);
+        }
+        const uniforms = attachMuscleHighlightShader(mat, palette);
+        mesh.material = mat;
+        mesh.userData.vertexMuscles = vertexMuscles;
+
+        allMaterials.push(mat);
+        muscleMeshes.push(mesh);
+        singleMeshZoneTargets.push({
+          mesh,
+          vertexMuscles,
+          highlightAttr,
+          uniforms,
+          paintedId: null
+        });
+      }
+    }
+
+    // Add subtle saffron pedestal ring beneath feet
+    const { ringMesh, ringMat } = createPedestalRing(palette);
+    ringMesh.position.y = normBox.min.y + 0.004;
+    allMaterials.push(ringMat);
+    wrapper.add(ringMesh);
+
+    return {
+      mode: namedMuscleCount >= 3 ? 'glb-segmented' : 'glb-single',
+      root: wrapper,
+      muscleMeshes,
+      muscleMatMap,
+      baseMat: null,
+      ringMat,
+      allMaterials,
+      singleMeshZoneTargets
+    };
+  } catch (err) {
+    console.warn(`Could not load custom GLB (${url}):`, err);
     return null;
   }
 }
@@ -421,11 +596,8 @@ export function initPhysique3D() {
   const homeView = document.getElementById('homeView');
 
   if (!mount || !stageHost) return;
-
-  // Hide placeholder once WebGL boots
   if (placeholder) placeholder.hidden = true;
 
-  // Add subtle Pause / Spin toggle next to the Male/Female badge
   const genderBadge = document.getElementById('homeGenderBadge');
   let spinToggleBtn = document.getElementById('physiqueSpinToggleBtn');
   if (!spinToggleBtn && stageTop) {
@@ -448,12 +620,10 @@ export function initPhysique3D() {
     }
   }
 
-  // Hover floating label inside the 3D stage
   const hoverChip = document.createElement('div');
   hoverChip.className = 'physique-hover-chip';
   mount.appendChild(hoverChip);
 
-  // Muscle Popup Sheet
   const sheet = createMuscleInspectorSheet();
   const miDesiName = sheet.querySelector('#miDesiName');
   const miTitle = sheet.querySelector('#miTitle');
@@ -477,13 +647,21 @@ export function initPhysique3D() {
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
   mount.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+
+  // Soft studio environment reflections so PBR textures (skin/fabric/teeka) look natural
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  pmrem.dispose();
+
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 30);
-  camera.position.set(0, 0.16, 3.35);
+  camera.position.set(0, 0.12, 3.35);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -494,16 +672,17 @@ export function initPhysique3D() {
   controls.maxPolarAngle = Math.PI * 0.66;
   controls.target.set(0, 0.02, 0);
 
-  // Studio 3-Point Lighting (Warm Key + Cool Fill + Saffron Rim)
   let palette = getThemePalette();
+  scene.environmentIntensity = palette.envIntensity;
+
   const ambientLight = new THREE.AmbientLight(0xffffff, palette.ambientIntensity);
-  const keyLight = new THREE.DirectionalLight(palette.keyLight, 1.45);
+  const keyLight = new THREE.DirectionalLight(palette.keyLight, 1.35);
   keyLight.position.set(2.4, 3.6, 3.2);
 
-  const fillLight = new THREE.DirectionalLight(palette.fillLight, 0.65);
+  const fillLight = new THREE.DirectionalLight(palette.fillLight, 0.6);
   fillLight.position.set(-2.8, 1.4, 2.0);
 
-  const rimLight = new THREE.DirectionalLight(palette.rimLight, 1.15);
+  const rimLight = new THREE.DirectionalLight(palette.rimLight, 1.05);
   rimLight.position.set(-1.6, 2.2, -3.2);
 
   scene.add(ambientLight, keyLight, fillLight, rimLight);
@@ -511,7 +690,6 @@ export function initPhysique3D() {
   const turntable = new THREE.Group();
   scene.add(turntable);
 
-  // State
   let activeRig = null;
   let currentGender = stageHost.dataset.gender || getProfileGender();
   let hoveredMuscleId = null;
@@ -528,7 +706,12 @@ export function initPhysique3D() {
       if (obj.isMesh && obj.geometry) obj.geometry.dispose();
     });
     for (const mat of activeRig.allMaterials || []) {
-      mat?.dispose?.();
+      if (!mat) continue;
+      mat.map?.dispose?.();
+      mat.normalMap?.dispose?.();
+      mat.roughnessMap?.dispose?.();
+      mat.metalnessMap?.dispose?.();
+      mat.dispose?.();
     }
     activeRig = null;
   }
@@ -536,6 +719,7 @@ export function initPhysique3D() {
   function applyHighlightColors() {
     if (!activeRig) return;
     palette = getThemePalette();
+    scene.environmentIntensity = palette.envIntensity;
 
     if (activeRig.baseMat) activeRig.baseMat.color.setHex(palette.baseColor);
     if (activeRig.ringMat) {
@@ -543,20 +727,46 @@ export function initPhysique3D() {
       activeRig.ringMat.emissive.setHex(palette.pedestalColor);
     }
 
+    // 1. Procedural or segmented multi-mesh highlights
     for (const [mId, mat] of activeRig.muscleMatMap.entries()) {
+      const keepTex = Boolean(mat.userData?.preserveTexture);
       if (mId === selectedMuscleId) {
-        mat.color.setHex(palette.selectColor);
-        mat.emissive.setHex(palette.selectEmissive);
-        mat.emissiveIntensity = 0.55;
+        if (!keepTex) mat.color.setHex(palette.selectColor);
+        mat.emissive.setHex(keepTex ? palette.selectColor : palette.selectEmissive);
+        mat.emissiveIntensity = keepTex ? 0.42 : 0.55;
       } else if (mId === hoveredMuscleId) {
-        mat.color.setHex(palette.hoverColor);
-        mat.emissive.setHex(palette.hoverEmissive);
-        mat.emissiveIntensity = 0.42;
+        if (!keepTex) mat.color.setHex(palette.hoverColor);
+        mat.emissive.setHex(keepTex ? palette.hoverColor : palette.hoverEmissive);
+        mat.emissiveIntensity = keepTex ? 0.3 : 0.42;
       } else {
-        mat.color.setHex(palette.muscleColor);
+        if (!keepTex) mat.color.setHex(palette.muscleColor);
         mat.emissive.setHex(0x000000);
         mat.emissiveIntensity = 0;
       }
+    }
+
+    // 2. Single-mesh textured GLB regional saffron glow
+    const activeId = selectedMuscleId || hoveredMuscleId;
+    for (const target of activeRig.singleMeshZoneTargets || []) {
+      if (!activeId) {
+        target.uniforms.uHighlightStrength.value = 0.0;
+        continue;
+      }
+
+      if (target.paintedId !== activeId) {
+        const arr = target.highlightAttr.array;
+        const vMuscles = target.vertexMuscles;
+        for (let i = 0; i < vMuscles.length; i++) {
+          arr[i] = vMuscles[i] === activeId ? 1.0 : 0.0;
+        }
+        target.highlightAttr.needsUpdate = true;
+        target.paintedId = activeId;
+      }
+
+      target.uniforms.uHighlightColor.value.setHex(
+        selectedMuscleId ? palette.selectColor : palette.hoverColor
+      );
+      target.uniforms.uHighlightStrength.value = selectedMuscleId ? 0.48 : 0.32;
     }
 
     ambientLight.intensity = palette.ambientIntensity;
@@ -565,15 +775,18 @@ export function initPhysique3D() {
     rimLight.color.setHex(palette.rimLight);
   }
 
+  let loadToken = 0;
   async function loadPhysique(gender) {
+    const token = ++loadToken;
     currentGender = gender === 'female' ? 'female' : 'male';
     palette = getThemePalette();
     hoveredMuscleId = null;
     hoverChip.classList.remove('visible');
 
     const customGlb = await tryLoadCustomGlb(currentGender, palette);
-    disposeActiveRig();
+    if (token !== loadToken) return; // superseded by newer gender switch
 
+    disposeActiveRig();
     activeRig = customGlb || buildSculptedPhysique(currentGender, palette);
     turntable.add(activeRig.root);
     applyHighlightColors();
@@ -685,7 +898,18 @@ export function initPhysique3D() {
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(activeRig.muscleMeshes, false);
     if (!hits.length) return null;
-    return hits[0].object?.userData?.muscleId || null;
+
+    const hit = hits[0];
+    if (hit.object?.userData?.muscleId) {
+      return hit.object.userData.muscleId;
+    }
+
+    const vMuscles = hit.object?.userData?.vertexMuscles;
+    if (vMuscles && hit.face) {
+      return vMuscles[hit.face.a] || vMuscles[hit.face.b] || vMuscles[hit.face.c] || null;
+    }
+
+    return null;
   }
 
   renderer.domElement.addEventListener('pointermove', (e) => {
@@ -723,7 +947,6 @@ export function initPhysique3D() {
     const dy = e.clientY - pointerDownPos.y;
     pointerDownPos = null;
 
-    // Ignore drags (user was orbiting the body, not tapping a muscle)
     if (Math.hypot(dx, dy) > 7) return;
 
     const hitId = hitTestMuscle(e.clientX, e.clientY);
@@ -740,13 +963,11 @@ export function initPhysique3D() {
     isDragging = false;
   });
 
-  // Pause / Spin button
   spinToggleBtn?.addEventListener('click', () => {
     userPausedSpin = !userPausedSpin;
     spinToggleBtn.textContent = userPausedSpin ? 'Spin' : 'Pause';
   });
 
-  // React to Male / Female badge switcher & Profile gender updates
   window.addEventListener('swasthya:gender-preview', (e) => {
     const nextGender = e.detail?.gender;
     if (nextGender && nextGender !== currentGender) {
@@ -754,14 +975,12 @@ export function initPhysique3D() {
     }
   });
 
-  // React to Light / Dark theme toggle live
   const themeObserver = new MutationObserver(() => applyHighlightColors());
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme']
   });
 
-  // Responsive canvas sizing
   function syncSize() {
     const w = mount.clientWidth || 380;
     const h = mount.clientHeight || 360;
@@ -774,7 +993,6 @@ export function initPhysique3D() {
   ro.observe(mount);
   syncSize();
 
-  // Animation loop (auto-skips GPU work when Home tab or browser tab is hidden)
   let lastTime = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
