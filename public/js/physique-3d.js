@@ -1,15 +1,15 @@
-// Swasthya Shareera — Interactive 3D Revolving Physique (Three.js)
-// Auto-loads public/models/{male|female}-physique.glb if present (supporting both
-// textured single-mesh GLBs via 3D anatomical zone mapping and 14-mesh segmented GLBs);
-// falls back to a sculpted procedural physique when a GLB file is not yet added.
+// Swasthya Shareera — Standalone Interactive 3D Revolving Physique (Three.js)
+// Decoupled from importmap and app.js boot failures; supports textured single-mesh GLBs,
+// segmented multi-mesh GLBs, and a procedural fallback.
 
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as THREE from 'https://esm.sh/three@0.170.0';
+import { OrbitControls } from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'https://esm.sh/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
 import { MUSCLE_ATLAS, resolveMuscleId, getWeeklyMuscleStats } from './muscle-data.js';
 
 const PROFILE_KEY = 'desi_akhada_profile_v1';
+const ALT_PROFILE_KEY = 'swasthya_profile_v1';
 
 // Flip to -1 if a generated single-mesh GLB faces -Z (front/back muscles swapped)
 const GLB_FRONT_Z = {
@@ -17,9 +17,12 @@ const GLB_FRONT_Z = {
   female: 1
 };
 
+let physiqueInstance = null;
+
 function getProfileGender() {
   try {
-    const prof = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+    const rawJson = localStorage.getItem(ALT_PROFILE_KEY) || localStorage.getItem(PROFILE_KEY) || '{}';
+    const prof = JSON.parse(rawJson);
     const raw = String(prof?.gender || prof?.sex || 'male').toLowerCase();
     return raw.startsWith('f') ? 'female' : 'male';
   } catch {
@@ -76,58 +79,47 @@ function createPedestalRing(palette) {
   return { ringMesh, ringMat };
 }
 
-// Maps a vertex on a standing A-pose single-mesh GLB into one of the 14 muscle groups
-// ny: 0 (feet) .. 1 (crown/hair bun), ax: |x| / height, nz: surface normal Z facing front (+1)
 function classifySingleMeshVertex(ny, ax, nz) {
-  // Head, hair bun, and feet are non-clickable
   if (ny > 0.825 || ny < 0.055) return null;
 
-  // Arms (separated laterally from torso in A-pose)
   if (ny >= 0.72 && ny <= 0.825 && ax >= 0.085) return 'shoulders';
   if (ny >= 0.59 && ny < 0.72 && ax >= 0.115) {
     return nz >= -0.05 ? 'biceps' : 'triceps';
   }
   if (ny >= 0.44 && ny < 0.59 && ax >= 0.145) {
-    if (ax > 0.238 && ny < 0.49) return null; // hands
+    if (ax > 0.238 && ny < 0.49) return null;
     return 'forearms';
   }
 
-  // Neck & Traps
   if (ny >= 0.755 && ny <= 0.825) {
-    if (ax < 0.044 && nz > 0.25) return null; // throat/front neck
+    if (ax < 0.044 && nz > 0.25) return null;
     return 'traps';
   }
 
-  // Chest & Lats
   if (ny >= 0.645 && ny < 0.755) {
     if (nz >= 0.05) return 'chest';
     if (ny >= 0.725 && ax < 0.072) return 'traps';
     return 'lats';
   }
 
-  // Core (Abs, Obliques, Lower Back)
   if (ny >= 0.525 && ny < 0.645) {
     if (nz < -0.25) return 'lower_back';
     if (ax >= 0.062 && nz < 0.65) return 'obliques';
     return 'abs';
   }
 
-  // Glutes & Pelvis
   if (ny >= 0.445 && ny < 0.525) {
     if (nz < -0.1) return 'glutes';
     return ny >= 0.495 ? 'abs' : 'quads';
   }
 
-  // Thighs
   if (ny >= 0.255 && ny < 0.445) {
     return nz >= -0.05 ? 'quads' : 'hamstrings';
   }
 
-  // Lower Legs
   return 'calves';
 }
 
-// Injects a subtle emissive highlight channel into an existing PBR material without touching its textures
 function attachMuscleHighlightShader(material, palette) {
   const uniforms = {
     uHighlightColor: { value: new THREE.Color(palette.hoverColor) },
@@ -164,7 +156,6 @@ function attachMuscleHighlightShader(material, palette) {
   return uniforms;
 }
 
-// Sculpted procedural athletic physique fallback (male & female proportions)
 function buildSculptedPhysique(gender, palette) {
   const isFemale = gender === 'female';
   const root = new THREE.Group();
@@ -225,7 +216,6 @@ function buildSculptedPhysique(gender, palette) {
   const legX = isFemale ? 0.125 : 0.12;
   const armS = isFemale ? 0.82 : 1.0;
 
-  // Base core
   addPart(sphere, { pos: [0, 1.66, 0.01], scale: [0.115, 0.145, 0.125] });
   addPart(new THREE.CylinderGeometry(0.056, 0.068, 0.14, 20), { pos: [0, 1.49, -0.005] });
   addPart(sphere, { pos: [0, 1.22, -0.01], scale: [chestW * 0.98, 0.23, 0.135] });
@@ -235,7 +225,6 @@ function buildSculptedPhysique(gender, palette) {
   addMirror(sphere, { pos: [legX, 0.04, 0.055], scale: [0.052, 0.036, 0.115] });
   addMirror(sphere, { pos: [shW + 0.105, 0.72, 0.03], scale: [0.038 * armS, 0.068 * armS, 0.045 * armS], rot: [0, 0, -0.06] });
 
-  // 14 Clickable muscle groups
   addMirror(sphere, {
     muscleId: 'chest',
     pos: [isFemale ? 0.088 : 0.102, isFemale ? 1.255 : 1.275, isFemale ? 0.118 : 0.112],
@@ -356,29 +345,46 @@ function buildSculptedPhysique(gender, palette) {
   };
 }
 
-// Loads public/models/{gender}-physique.glb if present
-// Preserves embedded PBR textures and automatically handles both segmented and single-mesh GLBs
+async function fetchGlbBuffer(gender) {
+  const candidates = [
+    `./models/${gender}-physique.glb`,
+    `/models/${gender}-physique.glb`
+  ];
+
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { method: 'GET' });
+      if (!res.ok) continue;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html') || ct.includes('application/json')) continue;
+      const buffer = await res.arrayBuffer();
+      if (buffer.byteLength >= 64) {
+        return { url, buffer };
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
 async function tryLoadCustomGlb(gender, palette) {
-  const url = `./models/${gender}-physique.glb`;
+  const fetched = await fetchGlbBuffer(gender);
+  if (!fetched) {
+    console.warn(`[Shareera 3D] GLB not found for "${gender}" at ./models/${gender}-physique.glb — using fallback.`);
+    return null;
+  }
+
   try {
-    const res = await fetch(url, { method: 'GET' });
-    if (!res.ok) return null;
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('text/html') || ct.includes('application/json')) return null;
-
-    const buffer = await res.arrayBuffer();
-    if (buffer.byteLength < 64) return null;
-
     const loader = new GLTFLoader();
     const gltf = await new Promise((resolve, reject) => {
-      loader.parse(buffer, '', resolve, reject);
+      loader.parse(fetched.buffer, '', resolve, reject);
     });
 
     const modelScene = gltf.scene;
     const wrapper = new THREE.Group();
     wrapper.add(modelScene);
 
-    // Normalize model scale to height 1.78 and center around origin
     modelScene.updateMatrixWorld(true);
     const rawBox = new THREE.Box3().setFromObject(modelScene);
     const rawSize = new THREE.Vector3();
@@ -395,7 +401,6 @@ async function tryLoadCustomGlb(gender, palette) {
     );
     wrapper.updateMatrixWorld(true);
 
-    // Collect all meshes and detect whether this GLB is segmented (named muscles) or single-mesh
     const meshes = [];
     let namedMuscleCount = 0;
     modelScene.traverse((obj) => {
@@ -419,7 +424,6 @@ async function tryLoadCustomGlb(gender, palette) {
     const frontSign = GLB_FRONT_Z[gender] ?? 1;
 
     if (namedMuscleCount >= 3) {
-      // Multi-mesh segmented GLB (preserves PBR maps if present, tints emissive on hover/select)
       for (const mesh of meshes) {
         const muscleId = resolveMuscleId(mesh.name) || resolveMuscleId(mesh.parent?.name);
         const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
@@ -447,7 +451,6 @@ async function tryLoadCustomGlb(gender, palette) {
         }
       }
     } else {
-      // Single-mesh (or unsegmented) textured GLB: pre-classify vertices into 14 muscle zones
       const vPos = new THREE.Vector3();
       const vNorm = new THREE.Vector3();
       const normalMat = new THREE.Matrix3();
@@ -485,7 +488,6 @@ async function tryLoadCustomGlb(gender, palette) {
         const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
         const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: palette.baseColor, roughness: 0.6 });
         if (mat.isMeshStandardMaterial) {
-          // Keep natural matte-satin skin finish on AI-generated PBR maps
           mat.roughness = Math.max(mat.roughness ?? 0.6, 0.55);
         }
         const uniforms = attachMuscleHighlightShader(mat, palette);
@@ -504,7 +506,6 @@ async function tryLoadCustomGlb(gender, palette) {
       }
     }
 
-    // Add subtle saffron pedestal ring beneath feet
     const { ringMesh, ringMat } = createPedestalRing(palette);
     ringMesh.position.y = normBox.min.y + 0.004;
     allMaterials.push(ringMat);
@@ -521,7 +522,7 @@ async function tryLoadCustomGlb(gender, palette) {
       singleMeshZoneTargets
     };
   } catch (err) {
-    console.warn(`Could not load custom GLB (${url}):`, err);
+    console.error(`[Shareera 3D] Failed to parse GLB (${fetched.url}):`, err);
     return null;
   }
 }
@@ -589,13 +590,23 @@ function createMuscleInspectorSheet() {
 }
 
 export function initPhysique3D() {
+  if (physiqueInstance) return physiqueInstance;
+
   const mount = document.getElementById('physiqueCanvasMount');
   const stageHost = document.getElementById('physiqueStageHost');
   const placeholder = document.getElementById('physiquePlaceholder');
   const stageTop = stageHost?.querySelector('.physique-stage-top');
   const homeView = document.getElementById('homeView');
 
-  if (!mount || !stageHost) return;
+  if (!mount || !stageHost) {
+    console.error('[Shareera 3D] Missing #physiqueCanvasMount or #physiqueStageHost in index.html.');
+    return null;
+  }
+
+  // Protect against CSS height collapse from other dashboard updates
+  if (mount.clientHeight < 200) {
+    mount.style.minHeight = '360px';
+  }
   if (placeholder) placeholder.hidden = true;
 
   const genderBadge = document.getElementById('homeGenderBadge');
@@ -620,9 +631,12 @@ export function initPhysique3D() {
     }
   }
 
-  const hoverChip = document.createElement('div');
-  hoverChip.className = 'physique-hover-chip';
-  mount.appendChild(hoverChip);
+  let hoverChip = mount.querySelector('.physique-hover-chip');
+  if (!hoverChip) {
+    hoverChip = document.createElement('div');
+    hoverChip.className = 'physique-hover-chip';
+    mount.appendChild(hoverChip);
+  }
 
   const sheet = createMuscleInspectorSheet();
   const miDesiName = sheet.querySelector('#miDesiName');
@@ -637,13 +651,13 @@ export function initPhysique3D() {
   const miBrowseBtn = sheet.querySelector('#miBrowseBtn');
   const miCloseBtn = sheet.querySelector('#miCloseBtn');
 
-  // ==================== THREE.JS SCENE SETUP ====================
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  } catch {
+  } catch (err) {
+    console.error('[Shareera 3D] WebGL initialization failed:', err);
     if (placeholder) placeholder.hidden = false;
-    return;
+    return null;
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -654,7 +668,6 @@ export function initPhysique3D() {
 
   const scene = new THREE.Scene();
 
-  // Soft studio environment reflections so PBR textures (skin/fabric/teeka) look natural
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
@@ -727,7 +740,6 @@ export function initPhysique3D() {
       activeRig.ringMat.emissive.setHex(palette.pedestalColor);
     }
 
-    // 1. Procedural or segmented multi-mesh highlights
     for (const [mId, mat] of activeRig.muscleMatMap.entries()) {
       const keepTex = Boolean(mat.userData?.preserveTexture);
       if (mId === selectedMuscleId) {
@@ -745,7 +757,6 @@ export function initPhysique3D() {
       }
     }
 
-    // 2. Single-mesh textured GLB regional saffron glow
     const activeId = selectedMuscleId || hoveredMuscleId;
     for (const target of activeRig.singleMeshZoneTargets || []) {
       if (!activeId) {
@@ -784,15 +795,15 @@ export function initPhysique3D() {
     hoverChip.classList.remove('visible');
 
     const customGlb = await tryLoadCustomGlb(currentGender, palette);
-    if (token !== loadToken) return; // superseded by newer gender switch
+    if (token !== loadToken) return;
 
     disposeActiveRig();
     activeRig = customGlb || buildSculptedPhysique(currentGender, palette);
     turntable.add(activeRig.root);
     applyHighlightColors();
+    syncSize();
   }
 
-  // ==================== MUSCLE POPUP CONTROLLER ====================
   function openQuickLogWithExercise(exName) {
     closeMuscleSheet();
     document.getElementById('openQuickLogBtn')?.click();
@@ -882,7 +893,6 @@ export function initPhysique3D() {
     }, 90);
   });
 
-  // ==================== RAYCASTING (HOVER & TAP) ====================
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = null;
@@ -991,6 +1001,15 @@ export function initPhysique3D() {
 
   const ro = new ResizeObserver(syncSize);
   ro.observe(mount);
+
+  if (homeView) {
+    const visObserver = new MutationObserver(() => {
+      if (!homeView.hidden) {
+        requestAnimationFrame(syncSize);
+      }
+    });
+    visObserver.observe(homeView, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
   syncSize();
 
   let lastTime = performance.now();
@@ -1012,8 +1031,22 @@ export function initPhysique3D() {
   loadPhysique(currentGender);
   requestAnimationFrame(animate);
 
-  return {
+  physiqueInstance = {
     setGender: loadPhysique,
     openMuscle: openMuscleSheet
   };
+  return physiqueInstance;
+}
+
+// Auto-boot independently so errors in app.js or graphs cannot block the 3D stage
+function autoBootPhysique3D() {
+  if (!physiqueInstance && document.getElementById('physiqueCanvasMount')) {
+    initPhysique3D();
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', autoBootPhysique3D, { once: true });
+} else {
+  queueMicrotask(autoBootPhysique3D);
 }
