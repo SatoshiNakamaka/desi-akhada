@@ -7,12 +7,12 @@ const LEGACY_WATER_KEY = 'desi_akhada_water_v1';
 const PROFILE_KEY = 'desi_akhada_profile_v1';
 
 const METRIC_META = {
-  weightKg: { label: 'Weight', unit: 'kg', color: '#ea580c' },
-  waistCm:  { label: 'Waist',  unit: 'cm', color: '#f59e0b' },
-  chestCm:  { label: 'Chest',  unit: 'cm', color: '#ea580c' },
-  armsCm:   { label: 'Arms',   unit: 'cm', color: '#f97316' },
-  thighsCm: { label: 'Thighs', unit: 'cm', color: '#d97706' },
-  bodyFat:  { label: 'Body Fat', unit: '%', color: '#c2410c' }
+  weightKg: { label: 'Weight', unit: 'kg', color: '#C84B31' },
+  waistCm:  { label: 'Waist',  unit: 'cm', color: '#B8860B' },
+  chestCm:  { label: 'Chest',  unit: 'cm', color: '#C84B31' },
+  armsCm:   { label: 'Arms',   unit: 'cm', color: '#2E6F5E' },
+  thighsCm: { label: 'Thighs', unit: 'cm', color: '#B8860B' },
+  bodyFat:  { label: 'Body Fat', unit: '%', color: '#9A3412' }
 };
 
 function pad2(n) {
@@ -519,12 +519,52 @@ export function initAnalytics({ getLogs, getProfileTargets } = {}) {
     bindInteractiveNodes(host);
   }
 
+  function updateSadhanaBalaPoshan(dates, logs, targets) {
+    let activeDays = 0;
+    let totalSets = 0;
+    let totalProtein = 0;
+    let foodDays = 0;
+
+    for (const d of dates) {
+      const wks = logs[d]?.workouts || [];
+      const fds = logs[d]?.foods || [];
+      if (wks.length || fds.length) activeDays += 1;
+      for (const w of wks) totalSets += Number(w.sets) || 0;
+      if (fds.length) {
+        foodDays += 1;
+        for (const f of fds) totalProtein += Number(f.nutrients?.protein) || 0;
+      }
+    }
+
+    const avgPro = foodDays ? totalProtein / foodDays : 0;
+    const proPct = targets.protein > 0 ? Math.round((avgPro / targets.protein) * 100) : 0;
+
+    const wLogs = readBodyLogs().filter((r) => Number(r.weightKg) > 0);
+    let deltaText = wLogs.length ? `${wLogs[wLogs.length - 1].weightKg.toFixed(1)} kg` : '—';
+    if (wLogs.length >= 2) {
+      const diff = wLogs[wLogs.length - 1].weightKg - wLogs[0].weightKg;
+      const sign = diff > 0 ? '+' : '';
+      deltaText = `${sign}${diff.toFixed(1)} kg`;
+    }
+
+    const elSadhana = document.getElementById('kpiSadhanaVal');
+    const elBala = document.getElementById('kpiBalaVal');
+    const elPoshan = document.getElementById('kpiPoshanVal');
+    const elDelta = document.getElementById('kpiWeightDeltaVal');
+
+    if (elSadhana) elSadhana.textContent = `${activeDays} / ${dates.length}d`;
+    if (elBala) elBala.textContent = `${totalSets} sets`;
+    if (elPoshan) elPoshan.textContent = `${proPct}% (${Math.round(avgPro)}g)`;
+    if (elDelta) elDelta.textContent = deltaText;
+  }
+
   // ==================== MASTER REFRESH ====================
   function refresh() {
     const logs = getLogs ? getLogs() : {};
     const targets = getProfileTargets ? getProfileTargets() : { calories: 2200, protein: 120 };
     const dates = buildDateWindow(rangeDays);
 
+    updateSadhanaBalaPoshan(dates, logs, targets);
     renderWeightChart();
     renderCaloriesChart(dates, logs, targets);
     renderMacrosDonut(dates, logs);

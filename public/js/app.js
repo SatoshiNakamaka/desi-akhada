@@ -179,6 +179,8 @@ const els = {
   countIncBtn: document.getElementById('countIncBtn'),
   sizeChipsRow: document.getElementById('sizeChipsRow'),
   portionEquivText: document.getElementById('portionEquivText'),
+  tadkaStatusText: document.getElementById('tadkaStatusText'),
+  tadkaChipsRow: document.getElementById('tadkaChipsRow'),
   inspMacroGrid: document.getElementById('inspMacroGrid'),
   inspMicroGrid: document.getElementById('inspMicroGrid'),
   addToBuilderBtn: document.getElementById('addToBuilderBtn'),
@@ -253,6 +255,8 @@ const state = {
   selectedGrams: 100,
   selectedCount: 1,
   selectedSize: 'Medium',
+  tadkaFat: 0,
+  tadkaLabel: 'Low Oil',
   builderItems: [],
   savedFoods: loadSavedFoods(),
   lastScan: null
@@ -1556,6 +1560,8 @@ function renderFoodResults() {
 
     const selectThis = () => {
       state.selectedFood = food;
+      state.tadkaFat = 0;
+      state.tadkaLabel = 'Low Oil';
       if (state.unitMode === 'count') {
         state.selectedCount = 1;
         state.selectedSize = 'Medium';
@@ -1675,10 +1681,33 @@ function renderFoodInspector() {
     });
   }
 
-  const scaled = scaleNutrients(food.per100g, state.selectedGrams);
+  if (els.tadkaStatusText) {
+    const extraKcal = Math.round((state.tadkaFat || 0) * 9);
+    els.tadkaStatusText.textContent = extraKcal > 0
+      ? `${state.tadkaLabel} (+${extraKcal} kcal, +${state.tadkaFat}g fat)`
+      : 'Low Oil (+0 kcal)';
+  }
+  els.tadkaChipsRow?.querySelectorAll('.gram-chip').forEach((chip) => {
+    chip.classList.toggle('active', Number(chip.dataset.tadkaFat) === Number(state.tadkaFat || 0));
+  });
+
+  const baseScaled = scaleNutrients(food.per100g, state.selectedGrams);
+  const extraFat = Math.max(0, Number(state.tadkaFat) || 0);
+  const scaled = extraFat > 0
+    ? { ...baseScaled, fat: baseScaled.fat + extraFat, kcal: baseScaled.kcal + extraFat * 9 }
+    : baseScaled;
+
   renderMacroCards(els.inspMacroGrid, scaled);
   renderMicroCards(els.inspMicroGrid, scaled);
 }
+
+els.tadkaChipsRow?.addEventListener('click', (e) => {
+  const chip = e.target.closest('.gram-chip');
+  if (!chip) return;
+  state.tadkaFat = Number(chip.dataset.tadkaFat) || 0;
+  state.tadkaLabel = chip.dataset.tadkaLabel || 'Low Oil';
+  renderFoodInspector();
+});
 
 els.unitGramsBtn.addEventListener('click', () => {
   state.unitMode = 'grams';
@@ -1770,6 +1799,14 @@ els.addToBuilderBtn.addEventListener('click', () => {
     state.builderItems.push({
       food: state.selectedFood,
       grams: state.selectedGrams
+    });
+  }
+  const extraFat = Math.round(Number(state.tadkaFat) || 0);
+  if (extraFat > 0) {
+    const oilFood = getAllLocalFoods().find((f) => f.id === 'desi-ghee') || getAllLocalFoods()[0];
+    state.builderItems.push({
+      food: { ...oilFood, id: `tadka-${Date.now()}`, name: `Cooking Oil / Ghee (${state.tadkaLabel})` },
+      grams: extraFat
     });
   }
   renderBuilder();
@@ -1896,10 +1933,23 @@ function renderSavedFoods() {
       <p class="ex-akhada">${Math.round(scaled.kcal)} kcal • P: ${scaled.protein.toFixed(1)}g • C: ${scaled.carbs.toFixed(1)}g • F: ${scaled.fat.toFixed(1)}g</p>
       <p class="ex-desc">${esc(food.localName)}</p>
       <div class="saved-card-actions">
-        <button type="button" class="btn btn-primary btn-sm inspect-saved-btn">Inspect / Log</button>
+        <button type="button" class="btn btn-primary btn-sm quick-log-thali-btn">+ Log Thali</button>
+        <button type="button" class="btn btn-haldi btn-sm inspect-saved-btn">Adjust</button>
         <button type="button" class="btn btn-ghost btn-sm delete-saved-btn">Delete</button>
       </div>
     `;
+
+    card.querySelector('.quick-log-thali-btn').addEventListener('click', () => {
+      const slot = document.getElementById('builderLogSlot')?.value || 'Lunch';
+      logsApi?.addFoodLogEntry({
+        mealSlot: slot,
+        name: food.name,
+        grams: batchG,
+        label: `${batchG}g Thali combo`,
+        nutrients: scaled
+      });
+      closeSheet('mealBuilderSheet');
+    });
 
     card.querySelector('.inspect-saved-btn').addEventListener('click', () => {
       state.selectedFood = food;

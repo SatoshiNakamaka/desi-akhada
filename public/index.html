@@ -8,8 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link href="https://fonts.cdnfonts.com/css/samarkan" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     (function () {
       try {
@@ -20,10 +19,6 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./style.css" />
   <link rel="stylesheet" href="./minimal.css" />
   <script type="importmap">
@@ -573,6 +568,7 @@
               <span>Exercise (Catalog or Custom)</span>
               <input type="text" id="vyExNameInput" list="vyExDatalist" placeholder="e.g., Flat Dumbbell Press or Baithak" required />
               <datalist id="vyExDatalist"></datalist>
+              <small class="muted" id="vyPrevSessionHint" style="display:block;margin-top:4px;"></small>
             </label>
             <label>
               <span>Sets</span>
@@ -788,6 +784,18 @@
                 </div>
               </div>
               <p class="portion-equiv" id="portionEquivText">1 × Medium serving = 100g</p>
+            </div>
+
+            <div class="tadka-modifier-bar" id="tadkaModifierBar" style="margin:12px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <label style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);">Tadka / Cooking Fat Modifier</label>
+                <small class="muted" id="tadkaStatusText">Low Oil (+0 kcal)</small>
+              </div>
+              <div class="quick-grams" id="tadkaChipsRow">
+                <button type="button" class="gram-chip active" data-tadka-fat="0" data-tadka-label="Low Oil">Low Oil (+0 kcal)</button>
+                <button type="button" class="gram-chip" data-tadka-fat="5" data-tadka-label="Homestyle Tadka">Homestyle (+1 tsp / 45 kcal)</button>
+                <button type="button" class="gram-chip" data-tadka-fat="13.5" data-tadka-label="Rich / Dhaba Tadka">Rich / Dhaba (+1 tbsp / 122 kcal)</button>
+              </div>
             </div>
 
             <div class="macro-grid" id="inspMacroGrid"></div>
@@ -1048,13 +1056,20 @@
       </div>
 
       <div class="sheet-body">
+        <div class="log-kpi-strip" id="sadhanaBalaPoshanStrip" style="margin-bottom:16px;">
+          <div class="log-kpi"><span>Sadhana (Consistency)</span><strong id="kpiSadhanaVal">0 / 7d</strong></div>
+          <div class="log-kpi"><span>Bala (Working Sets)</span><strong id="kpiBalaVal">0 sets</strong></div>
+          <div class="log-kpi"><span>Poshan (Protein Target)</span><strong id="kpiPoshanVal">0%</strong></div>
+          <div class="log-kpi"><span>7-Day Weight Trend</span><strong id="kpiWeightDeltaVal">—</strong></div>
+        </div>
+
         <div class="analytics-grid">
           <!-- Chart 1: Weight & Body Measurements Line/Area Graph -->
           <div class="chart-card">
             <div class="chart-card-head">
               <div>
-                <span class="sum-pane-kicker">Body Composition</span>
-                <h3>Weight &amp; Measurements</h3>
+                <span class="sum-pane-kicker">Poshan • Body Composition</span>
+                <h3>Weight &amp; 7-Day Trend</h3>
               </div>
               <select id="weightMetricSelect" class="meal-slot-select" aria-label="Body metric">
                 <option value="weightKg" selected>Weight (kg)</option>

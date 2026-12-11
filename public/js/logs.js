@@ -183,6 +183,7 @@ export function initLogs({
     vyManualForm: document.getElementById('vyManualForm'),
     vyPullSelectedBtn: document.getElementById('vyPullSelectedBtn'),
     vyExNameInput: document.getElementById('vyExNameInput'),
+    vyPrevSessionHint: document.getElementById('vyPrevSessionHint'),
     vySetsInput: document.getElementById('vySetsInput'),
     vyRepsInput: document.getElementById('vyRepsInput'),
     vyUnitSelect: document.getElementById('vyUnitSelect'),
@@ -956,6 +957,37 @@ export function initLogs({
 
   els.openDaySummaryBtn?.addEventListener('click', () => openDaySummary(selectedDate));
 
+  function findLastWorkoutLog(rawName) {
+    const clean = String(rawName || '').replace(/\(.+?\)/g, '').trim().toLowerCase();
+    if (clean.length < 2) return null;
+    const sortedDates = Object.keys(logs).sort().reverse();
+    for (const dKey of sortedDates) {
+      const list = logs[dKey]?.workouts || [];
+      const found = list.find((w) => String(w.exerciseName || '').trim().toLowerCase() === clean);
+      if (found) return { ...found, dateKey: dKey };
+    }
+    return null;
+  }
+
+  function applyPreviousSessionPrefill(rawName) {
+    const prev = findLastWorkoutLog(rawName);
+    if (!prev) {
+      if (els.vyPrevSessionHint) els.vyPrevSessionHint.textContent = '';
+      return;
+    }
+    els.vySetsInput.value = prev.sets;
+    els.vyRepsInput.value = prev.reps;
+    els.vyUnitSelect.value = prev.unit || 'reps';
+    els.vyWeightInput.value = prev.weightKg > 0 ? prev.weightKg : '';
+    if (els.vyPrevSessionHint) {
+      const wt = prev.weightKg > 0 ? ` @ ${prev.weightKg} kg` : ' (Bodyweight)';
+      els.vyPrevSessionHint.textContent = `Last session (${formatShortDate(prev.dateKey)}): ${prev.sets} × ${prev.reps} ${prev.unit}${wt}`;
+    }
+  }
+
+  els.vyExNameInput?.addEventListener('change', () => applyPreviousSessionPrefill(els.vyExNameInput.value));
+  els.vyExNameInput?.addEventListener('input', () => applyPreviousSessionPrefill(els.vyExNameInput.value));
+
   // Quick Log Workout Form
   els.vyPullSelectedBtn?.addEventListener('click', () => {
     const st = getState?.();
@@ -967,6 +999,7 @@ export function initLogs({
       els.vyRepsInput.value = tgt.reps;
     }
     els.vyUnitSelect.value = st.selected.mode === 'hold' ? 'sec' : 'reps';
+    applyPreviousSessionPrefill(els.vyExNameInput.value);
   });
 
   els.vyManualForm?.addEventListener('submit', (e) => {
@@ -1004,12 +1037,19 @@ export function initLogs({
     if (!st?.selectedFood) return;
     const food = st.selectedFood;
     const grams = Math.max(1, Number(st.selectedGrams) || 100);
-    const nutrients = scaleNutrients(food.per100g, grams);
+    const baseNutrients = scaleNutrients(food.per100g, grams);
+    const extraFat = Math.max(0, Number(st.tadkaFat) || 0);
+    const nutrients = extraFat > 0
+      ? { ...baseNutrients, fat: baseNutrients.fat + extraFat, kcal: baseNutrients.kcal + extraFat * 9 }
+      : baseNutrients;
     let label = `${grams}g`;
     if (st.unitMode === 'count') {
       const portion = getPortionConfig(food);
       const u = st.selectedCount === 1 ? portion.unit : portion.plural;
       label = `${st.selectedCount} × ${st.selectedSize} ${u} (${grams}g)`;
+    }
+    if (extraFat > 0) {
+      label += ` • ${st.tadkaLabel}`;
     }
     addFoodLogEntry({
       dateKey: selectedDate,
@@ -1160,6 +1200,7 @@ export function initLogs({
     getLogs: () => logs,
     getSelectedDate: () => selectedDate,
     addWorkoutLogEntry,
+    addFoodLogEntry,
     logRoutineBatch,
     showToast
   };
