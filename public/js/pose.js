@@ -1,4 +1,4 @@
-// Universal MediaPipe Pose Tracker for Desi Akhada
+// Universal MediaPipe Pose Tracker for Swasthya
 // Driven by TRACKING_PROFILES from exercises.js so built-in and custom exercises track seamlessly.
 
 import { TRACKING_PROFILES } from './exercises.js';

@@ -1,7 +1,7 @@
-// Complete Desi Akhada Exercise Library (Gym, Bodyweight, Akhada & Conditioning)
+// Complete Swasthya Exercise Library (Gym, Bodyweight, Akhada & Conditioning)
 // Includes Hindi/Akhada translations, AI Pose tracking profiles, and validated custom additions.
 
-const CUSTOM_EXERCISES_KEY = 'desi_akhada_custom_exercises_v1';
+const CUSTOM_EXERCISES_KEY = 'swasthya_custom_exercises_v1';
 
 export const EXERCISE_CATEGORIES = [
   'Akhada',

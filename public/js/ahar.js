@@ -1,7 +1,7 @@
-// Complete Desi Akhada Food & Ingredient Database (IFCT India + Global Staples)
+// Complete Swasthya Food & Ingredient Database (IFCT India + Global Staples)
 // Includes Grams & Count/Size portions, live remote search, and validated custom DB additions.
 
-const CUSTOM_DB_FOODS_KEY = 'desi_akhada_custom_db_foods_v1';
+const CUSTOM_DB_FOODS_KEY = 'swasthya_custom_db_foods_v1';
 
 export const FOOD_DB_CATEGORIES = [
   'Protein',
