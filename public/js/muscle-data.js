@@ -1,7 +1,7 @@
-// Swasthya Shareera Muscle Atlas Data & Weekly Volume Matcher
-// Maps both procedural 3D groups and future Blender .glb mesh names to rich anatomy + live logs.
+// Swasthya Shareera Muscle Atlas Data & Weekly Volume Engine
+// Maps procedural groups, Blender .glb mesh names, and single-mesh 3D zones to live 7-day logs.
 
-const LOGS_KEY = 'desi_akhada_daily_logs_v1';
+const LOGS_KEYS = ['swasthya_daily_logs_v1', 'desi_akhada_daily_logs_v1'];
 
 export const MUSCLE_ATLAS = {
   chest: {
@@ -10,7 +10,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Vakshah • Upper Push',
     region: 'Upper Body',
     role: 'Horizontal pushing, arm adduction, and shoulder stability.',
-    cue: 'Retract shoulder blades slightly, lower with a controlled 3-second eccentric, and drive elbows inward on the press.',
+    cue: 'Retract shoulder blades slightly, lower with control, and drive elbows inward on the press.',
+    tempo: '3-1-X',
+    commonFault: 'Flaring elbows to 90° or bouncing the weight off the sternum.',
+    targetMin: 10,
+    targetMax: 16,
     weeklyTarget: '10–16 sets',
     searchQuery: 'push',
     topExercises: ['Flat Dumbbell Press', 'Incline Press', 'Sadharan Dand (Push-Up)', 'Chest Dips'],
@@ -22,11 +26,15 @@ export const MUSCLE_ATLAS = {
     desiName: 'Skandha • Overhead & Lateral',
     region: 'Upper Body',
     role: 'Overhead pressing, lateral arm elevation, and 3D shoulder cap width.',
-    cue: 'Avoid shrugging your traps on lateral raises—lead with the elbows and stop just below ear height with smooth control.',
+    cue: 'Lead with the elbows on lateral raises and stop just below ear height with smooth control.',
+    tempo: '3-0-X',
+    commonFault: 'Shrugging traps upward or swinging the torso to clear heavy dumbbells.',
+    targetMin: 10,
+    targetMax: 16,
     weeklyTarget: '10–16 sets',
     searchQuery: 'shoulder',
-    topExercises: ['Overhead Dumbbell Press', 'Lateral Raise', 'Rear Delt Fly', 'Pike Dand'],
-    logKeywords: ['shoulder', 'delt', 'overhead', 'ohp', 'lateral', 'arnold', 'face pull', 'military', 'pike']
+    topExercises: ['Overhead Dumbbell Press', 'Lateral Raise', 'Reverse Pec Fly', 'Pike Dand'],
+    logKeywords: ['shoulder', 'delt', 'overhead', 'ohp', 'lateral', 'arnold', 'face pull', 'military', 'pike', 'reverse pec']
   },
   traps: {
     id: 'traps',
@@ -34,7 +42,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Griva-Prishtha • Posture',
     region: 'Upper Back',
     role: 'Scapular elevation, retraction, and neck/upper-spine armor.',
-    cue: 'Pause for a full second at the top of every shrug or row contraction instead of jerking heavy weight with momentum.',
+    cue: 'Pause for a full second at the top of every shrug or row contraction.',
+    tempo: '2-1-X',
+    commonFault: 'Rolling shoulders in circles or jerking momentum with partial ROM.',
+    targetMin: 6,
+    targetMax: 12,
     weeklyTarget: '6–12 sets',
     searchQuery: 'row',
     topExercises: ['Dumbbell Shrugs', 'Chest-Supported Row', 'Face Pulls', 'Farmer Carry'],
@@ -45,8 +57,12 @@ export const MUSCLE_ATLAS = {
     name: 'Lats (Back Width)',
     desiName: 'Paksha-Prishtha • Pull',
     region: 'Back',
-    role: 'Vertical pulling, shoulder extension, and building the V-taper.',
-    cue: 'Drive your elbows down toward your back pockets rather than pulling with your hands and biceps.',
+    role: 'Vertical pulling, shoulder extension, and building V-taper width.',
+    cue: 'Drive elbows down toward your back pockets rather than pulling with hands and biceps.',
+    tempo: '3-1-X',
+    commonFault: 'Cutting the top stretch short or leaning far back on lat pulldowns.',
+    targetMin: 12,
+    targetMax: 18,
     weeklyTarget: '12–18 sets',
     searchQuery: 'pull',
     topExercises: ['Pull-Ups / Chin-Ups', 'Lat Pulldown', 'Chest-Supported Row', 'Single-Arm Dumbbell Row'],
@@ -58,7 +74,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Kati-Prishtha • Spinal Hinge',
     region: 'Posterior Chain',
     role: 'Spinal extension, bracing under load, and athletic hip-hinge power.',
-    cue: 'Brace your ribs down and hinge at the hips while keeping a neutral spine—never hyperextend at lockout.',
+    cue: 'Brace ribs down and hinge at the hips while keeping a neutral spine.',
+    tempo: '3-1-X',
+    commonFault: 'Hyperextending the lumbar spine at lockout instead of squeezing glutes.',
+    targetMin: 4,
+    targetMax: 8,
     weeklyTarget: '4–8 sets',
     searchQuery: 'hinge',
     topExercises: ['Romanian Deadlift', 'Back Extension', 'Superman Hold', 'Kettlebell / Mugdar Swing'],
@@ -70,7 +90,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Bahu-Agra • Elbow Flexors',
     region: 'Arms',
     role: 'Elbow flexion and forearm supination during pulling movements.',
-    cue: 'Pin your elbows softly by your ribs, fully extend at the bottom, and resist the lowering phase slowly.',
+    cue: 'Pin elbows softly by your ribs, extend fully at the bottom, and control the lowering phase.',
+    tempo: '3-1-X',
+    commonFault: 'Swinging elbows forward at the top to steal tension from the biceps.',
+    targetMin: 8,
+    targetMax: 14,
     weeklyTarget: '8–14 sets',
     searchQuery: 'curl',
     topExercises: ['Incline Dumbbell Curl', 'Hammer Curl', 'Barbell / EZ Curl', 'Chin-Up'],
@@ -82,10 +106,14 @@ export const MUSCLE_ATLAS = {
     desiName: 'Bahu-Pascha • Lockout Power',
     region: 'Arms',
     role: 'Elbow extension—makes up roughly two-thirds of upper-arm size.',
-    cue: 'Include an overhead stretch movement to load the long head, and keep upper arms stationary through each rep.',
+    cue: 'Include an overhead stretch movement for the long head and keep upper arms locked in place.',
+    tempo: '3-1-X',
+    commonFault: 'Letting shoulders roll forward on pushdowns instead of hinging purely at the elbow.',
+    targetMin: 8,
+    targetMax: 14,
     weeklyTarget: '8–14 sets',
     searchQuery: 'tricep',
-    topExercises: ['Overhead Tricep Extension', 'Cable Pushdown', 'Close-Grip Press', 'Diamond Dand'],
+    topExercises: ['Overhead Tricep Extension', 'Cable Pushdown', 'Assisted Dips', 'Diamond Dand'],
     logKeywords: ['tricep', 'pushdown', 'skull', 'overhead ext', 'dip', 'diamond', 'kickback', 'close-grip']
   },
   forearms: {
@@ -94,7 +122,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Prakoshtha • Grip Strength',
     region: 'Arms',
     role: 'Wrist stability, crush grip, and rotational strength for racket sports and heavy pulls.',
-    cue: 'Train both wrist flexion/extension and dead hangs—strong grip directly unlocks heavier rows and carries.',
+    cue: 'Train both wrist flexion/extension and dead hangs—grip limits heavy rows and carries.',
+    tempo: '2-1-X',
+    commonFault: 'Using straps on warm-up sets and neglecting direct wrist extension work.',
+    targetMin: 4,
+    targetMax: 8,
     weeklyTarget: '4–8 sets',
     searchQuery: 'mugdar',
     topExercises: ['Dead Hangs', 'Wrist Curls', 'Reverse Curls', 'Mugdar / Gada Swings'],
@@ -106,7 +138,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Udara • Trunk Stability',
     region: 'Core',
     role: 'Spinal flexion, anti-extension bracing, and force transfer between legs and torso.',
-    cue: 'Curl your pelvis toward your ribs on crunches and leg raises rather than swinging your hip flexors.',
+    cue: 'Curl your pelvis toward your ribs on leg raises and crunches instead of swinging hip flexors.',
+    tempo: '2-1-X',
+    commonFault: 'Pulling on the neck or flattening the spine without actual rib-to-pelvis flexion.',
+    targetMin: 6,
+    targetMax: 12,
     weeklyTarget: '6–12 sets',
     searchQuery: 'plank',
     topExercises: ['Hanging Leg Raise', 'Cable Crunch', 'Ab Wheel Rollout', 'Plank Hold'],
@@ -118,7 +154,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Parshva-Udara • Rotation',
     region: 'Core',
     role: 'Rotational power, lateral flexion, and anti-rotation stability during lunges and court cuts.',
-    cue: 'Exhale forcefully on rotation and move from your ribcage rather than letting your arms do the twisting.',
+    cue: 'Exhale forcefully on rotation and turn from the ribcage rather than swinging your arms.',
+    tempo: '2-1-X',
+    commonFault: 'Twisting the hips along with the torso, removing oblique tension.',
+    targetMin: 4,
+    targetMax: 8,
     weeklyTarget: '4–8 sets',
     searchQuery: 'twist',
     topExercises: ['Pallof Press', 'Cable Woodchopper', 'Side Plank', 'Russian Twist'],
@@ -130,22 +170,30 @@ export const MUSCLE_ATLAS = {
     desiName: 'Nitamba • Hip Drive',
     region: 'Lower Body',
     role: 'Hip extension, sprint acceleration, jumping power, and lower-back protection.',
-    cue: 'Push through your mid-foot and heel, and squeeze hard at hip lockout without arching your lower back.',
+    cue: 'Push through mid-foot and heel, tucking the pelvis slightly at lockout without overarching.',
+    tempo: '3-1-X',
+    commonFault: 'Hyperextending the lower back at the top of hip thrusts instead of posterior pelvic tilt.',
+    targetMin: 8,
+    targetMax: 14,
     weeklyTarget: '8–14 sets',
     searchQuery: 'lunge',
-    topExercises: ['Hip Thrust', 'Bulgarian Split Squat', 'Romanian Deadlift', 'Walking Lunges'],
-    logKeywords: ['glute', 'hip thrust', 'bridge', 'split squat', 'lunge', 'step-up', 'rdl', 'squat']
+    topExercises: ['Hip Thrust', 'Bulgarian Split Squat', 'Hip Abductor', 'Romanian Deadlift'],
+    logKeywords: ['glute', 'hip thrust', 'hip abductor', 'abductor', 'bridge', 'split squat', 'lunge', 'step-up', 'rdl', 'squat']
   },
   quads: {
     id: 'quads',
     name: 'Quadriceps',
     desiName: 'Uru-Agra • Knee Extension',
     region: 'Lower Body',
-    role: 'Knee extension, deep squatting strength, and court deceleration.',
-    cue: 'Allow knees to track cleanly over toes to full depth, pause briefly at the bottom, and drive smoothly up.',
+    role: 'Knee extension, deep squatting strength, and rapid deceleration.',
+    cue: 'Track knees cleanly over toes to full depth, pause briefly in the hole, and drive smoothly up.',
+    tempo: '3-1-X',
+    commonFault: 'Heels lifting off the floor or cutting depth above parallel to move heavier weight.',
+    targetMin: 10,
+    targetMax: 16,
     weeklyTarget: '10–16 sets',
     searchQuery: 'squat',
-    topExercises: ['Barbell / Goblet Squat', 'Sadharan Baithak', 'Leg Press', 'Bulgarian Split Squat'],
+    topExercises: ['Bulgarian Split Squat', 'Barbell / Goblet Squat', 'Sadharan Baithak', 'Leg Press'],
     logKeywords: ['quad', 'squat', 'baithak', 'leg press', 'leg extension', 'lunge', 'hack squat', 'split squat']
   },
   hamstrings: {
@@ -154,7 +202,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Uru-Pascha • Posterior Drive',
     region: 'Lower Body',
     role: 'Knee flexion, hip extension, and knee-joint protection during quick sprints.',
-    cue: 'Pair one hip-hinge pattern (RDL) with one knee-flexion movement (leg curl) for complete development.',
+    cue: 'Pair one hip-hinge pattern (RDL) with one knee-flexion movement (leg curl) each week.',
+    tempo: '3-1-X',
+    commonFault: 'Bending the knees too much on RDLs (turning them into squats) or rounding the back.',
+    targetMin: 8,
+    targetMax: 12,
     weeklyTarget: '8–12 sets',
     searchQuery: 'deadlift',
     topExercises: ['Romanian Deadlift', 'Seated / Lying Leg Curl', 'Nordic Curl', 'Single-Leg RDL'],
@@ -166,7 +218,11 @@ export const MUSCLE_ATLAS = {
     desiName: 'Jangha • Ankle Spring',
     region: 'Lower Body',
     role: 'Ankle plantarflexion, footwork agility, and vertical bounce.',
-    cue: 'Hold a 2-second deep stretch at the bottom of every rep—bouncing off the Achilles tendon steals tension from the muscle.',
+    cue: 'Hold a 2-second deep stretch at the bottom of every rep so the muscle—not the Achilles tendon—does the work.',
+    tempo: '3-2-X',
+    commonFault: 'Bouncing rapidly through partial reps without pausing at the bottom stretch.',
+    targetMin: 6,
+    targetMax: 12,
     weeklyTarget: '6–12 sets',
     searchQuery: 'calf',
     topExercises: ['Standing Calf Raise', 'Seated Calf Raise', 'Single-Leg Step Raise', 'Jump Rope'],
@@ -174,7 +230,8 @@ export const MUSCLE_ATLAS = {
   }
 };
 
-// Resolves any Blender .glb mesh name (e.g. "Pectoralis_Major_L", "Deltoid_R") to a MUSCLE_ATLAS id
+export const MUSCLE_IDS = Object.keys(MUSCLE_ATLAS);
+
 const MESH_ALIAS_RULES = [
   { id: 'chest', pattern: /chest|pec|pectoral|vaksh/i },
   { id: 'shoulders', pattern: /shoulder|delt|deltoid|skandh/i },
@@ -202,20 +259,53 @@ export function resolveMuscleId(rawName) {
   return null;
 }
 
-// Counts real sets logged for this muscle group over the past 7 days from Swasthya localStorage
-export function getWeeklyMuscleStats(muscleId) {
-  const muscle = MUSCLE_ATLAS[muscleId];
-  if (!muscle) return { sets: 0, lastTrainedDaysAgo: null };
+function readMergedLogs() {
+  const merged = {};
+  // Read legacy key first, then newer Swasthya key so newer date entries take precedence
+  for (let k = LOGS_KEYS.length - 1; k >= 0; k--) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOGS_KEYS[k]) || '{}');
+      if (parsed && typeof parsed === 'object') {
+        Object.assign(merged, parsed);
+      }
+    } catch {
+      // Ignore malformed storage entry
+    }
+  }
+  return merged;
+}
 
-  let allLogs = {};
-  try {
-    allLogs = JSON.parse(localStorage.getItem(LOGS_KEY) || '{}') || {};
-  } catch {
-    allLogs = {};
+function countEntrySets(entry) {
+  if (!entry) return 1;
+  if (Array.isArray(entry.sets)) {
+    return Math.max(1, entry.sets.length);
+  }
+  const n = Number(entry.sets ?? entry.setCount ?? 1);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 1;
+}
+
+function extractDayWorkouts(day) {
+  if (!day || typeof day !== 'object') return [];
+  if (Array.isArray(day.workouts)) return day.workouts;
+  if (Array.isArray(day.vyayam)) return day.vyayam;
+  if (Array.isArray(day.exercises)) return day.exercises;
+  return [];
+}
+
+// Single-pass 7-day volume calculation across all 14 muscle groups (used by 3D heatmap & summary)
+export function getAllWeeklyMuscleStats() {
+  const allLogs = readMergedLogs();
+  const byMuscle = {};
+
+  for (const id of MUSCLE_IDS) {
+    byMuscle[id] = {
+      sets: 0,
+      lastTrainedDaysAgo: null,
+      status: 'neglected',
+      ratio: 0
+    };
   }
 
-  let totalSets = 0;
-  let lastTrainedDaysAgo = null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -223,26 +313,58 @@ export function getWeeklyMuscleStats(muscleId) {
     const d = new Date(today);
     d.setDate(today.getDate() - offset);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const day = allLogs[key];
-    if (!day) continue;
-
-    const workouts = Array.isArray(day.workouts)
-      ? day.workouts
-      : Array.isArray(day.vyayam)
-        ? day.vyayam
-        : [];
+    const workouts = extractDayWorkouts(allLogs[key]);
+    if (!workouts.length) continue;
 
     for (const w of workouts) {
-      const label = `${w?.name || ''} ${w?.exercise || ''} ${w?.category || ''} ${w?.notes || ''}`.toLowerCase();
-      const matched = muscle.logKeywords.some((kw) => label.includes(kw));
-      if (matched) {
-        totalSets += Number(w?.sets ?? 1) || 1;
-        if (lastTrainedDaysAgo === null) {
-          lastTrainedDaysAgo = offset;
+      const label = `${w?.name || ''} ${w?.exercise || ''} ${w?.muscle || ''} ${w?.category || ''} ${w?.notes || ''}`.toLowerCase();
+      const setCount = countEntrySets(w);
+
+      for (const id of MUSCLE_IDS) {
+        const muscle = MUSCLE_ATLAS[id];
+        if (muscle.logKeywords.some((kw) => label.includes(kw))) {
+          byMuscle[id].sets += setCount;
+          if (byMuscle[id].lastTrainedDaysAgo === null) {
+            byMuscle[id].lastTrainedDaysAgo = offset;
+          }
         }
       }
     }
   }
 
-  return { sets: totalSets, lastTrainedDaysAgo };
+  let totalSets = 0;
+  let trainedCount = 0;
+  const undertrained = [];
+
+  for (const id of MUSCLE_IDS) {
+    const info = MUSCLE_ATLAS[id];
+    const stat = byMuscle[id];
+    totalSets += stat.sets;
+    stat.ratio = Math.min(1, stat.sets / Math.max(1, info.targetMin));
+
+    if (stat.sets === 0) {
+      stat.status = 'neglected';
+      undertrained.push(id);
+    } else if (stat.sets < info.targetMin) {
+      stat.status = 'building';
+      trainedCount++;
+    } else {
+      stat.status = 'optimal';
+      trainedCount++;
+    }
+  }
+
+  return { byMuscle, totalSets, trainedCount, undertrained };
+}
+
+export function getWeeklyMuscleStats(muscleId) {
+  const all = getAllWeeklyMuscleStats();
+  return (
+    all.byMuscle[muscleId] || {
+      sets: 0,
+      lastTrainedDaysAgo: null,
+      status: 'neglected',
+      ratio: 0
+    }
+  );
 }

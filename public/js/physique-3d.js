@@ -1,15 +1,20 @@
-// Swasthya Shareera — Standalone Interactive 3D Revolving Physique (Three.js)
-// Decoupled from importmap and app.js boot failures; supports textured single-mesh GLBs,
-// segmented multi-mesh GLBs, and a procedural fallback.
+// Swasthya Shareera — Interactive 3D Revolving Physique & Live 7-Day Volume Heatmap (Three.js)
+// Supports textured single-mesh GLBs, segmented multi-mesh GLBs, and sculpted procedural fallback.
+// Self-injects its scoped heatmap/inspector UI styles so no extra CSS edits are needed in Step 1.
 
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import { OrbitControls } from 'https://esm.sh/three@0.170.0/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'https://esm.sh/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
-import { MUSCLE_ATLAS, resolveMuscleId, getWeeklyMuscleStats } from './muscle-data.js';
+import {
+  MUSCLE_ATLAS,
+  resolveMuscleId,
+  getAllWeeklyMuscleStats,
+  getWeeklyMuscleStats
+} from './muscle-data.js';
 
-const PROFILE_KEY = 'desi_akhada_profile_v1';
-const ALT_PROFILE_KEY = 'swasthya_profile_v1';
+const PROFILE_KEYS = ['swasthya_profile_v1', 'desi_akhada_profile_v1'];
+const MODE_STORAGE_KEY = 'swasthya_shareera_view_mode_v1';
 
 // Flip to -1 if a generated single-mesh GLB faces -Z (front/back muscles swapped)
 const GLB_FRONT_Z = {
@@ -19,15 +24,131 @@ const GLB_FRONT_Z = {
 
 let physiqueInstance = null;
 
+function injectScopedStyles() {
+  if (document.getElementById('swasthya-shareera-v2-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'swasthya-shareera-v2-styles';
+  style.textContent = `
+    .stage-mode-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--border, rgba(128,128,128,0.24));
+      background: var(--surface-soft, rgba(128,128,128,0.08));
+      gap: 2px;
+    }
+    .stage-mode-btn {
+      padding: 4px 10px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted, #78716c);
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .stage-mode-btn.active {
+      background: var(--mitti, #d9531e);
+      color: #fff;
+    }
+    .physique-heatmap-bar {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--surface-solid, #1c1917) 88%, transparent);
+      border: 1px solid var(--border, rgba(128,128,128,0.22));
+      backdrop-filter: blur(8px);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink, #1c1917);
+      pointer-events: auto;
+    }
+    .physique-heatmap-bar[hidden] {
+      display: none !important;
+    }
+    .hm-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hm-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--muted, #78716c);
+    }
+    .hm-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .hm-dot.neglected { background: #64748b; }
+    .hm-dot.building { background: #d99b26; }
+    .hm-dot.optimal { background: #e0531c; }
+    .hm-summary {
+      color: var(--ink, #1c1917);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .physique-canvas-mount.heatmap-active .physique-hover-chip {
+      bottom: 56px;
+    }
+    .muscle-cue-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border, rgba(128,128,128,0.25));
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--muted, #78716c);
+    }
+    .muscle-tempo-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--mitti, #d9531e) 14%, transparent);
+      color: var(--mitti, #d9531e);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 function getProfileGender() {
-  try {
-    const rawJson = localStorage.getItem(ALT_PROFILE_KEY) || localStorage.getItem(PROFILE_KEY) || '{}';
-    const prof = JSON.parse(rawJson);
-    const raw = String(prof?.gender || prof?.sex || 'male').toLowerCase();
-    return raw.startsWith('f') ? 'female' : 'male';
-  } catch {
-    return 'male';
+  for (const key of PROFILE_KEYS) {
+    try {
+      const rawJson = localStorage.getItem(key);
+      if (!rawJson) continue;
+      const prof = JSON.parse(rawJson);
+      const raw = String(prof?.gender || prof?.sex || '').toLowerCase();
+      if (raw.startsWith('f')) return 'female';
+      if (raw.startsWith('m')) return 'male';
+    } catch {
+      // ignore
+    }
   }
+  return 'male';
 }
 
 function getThemePalette() {
@@ -41,6 +162,11 @@ function getThemePalette() {
       hoverEmissive: 0x7c2d12,
       selectEmissive: 0x9a3412,
       pedestalColor: 0xf06529,
+      heatmap: {
+        neglected: 0x526072,
+        building: 0xd99b26,
+        optimal: 0xf06529
+      },
       keyLight: 0xfff3e0,
       rimLight: 0xf06529,
       fillLight: 0x7c8aa6,
@@ -56,6 +182,11 @@ function getThemePalette() {
     hoverEmissive: 0x5c1d07,
     selectEmissive: 0x7c2d12,
     pedestalColor: 0xd9531e,
+    heatmap: {
+      neglected: 0x64748b,
+      building: 0xd4921c,
+      optimal: 0xd9531e
+    },
     keyLight: 0xfffaf0,
     rimLight: 0xea580c,
     fillLight: 0xbad0e6,
@@ -120,40 +251,37 @@ function classifySingleMeshVertex(ny, ax, nz) {
   return 'calves';
 }
 
-function attachMuscleHighlightShader(material, palette) {
-  const uniforms = {
-    uHighlightColor: { value: new THREE.Color(palette.hoverColor) },
-    uHighlightStrength: { value: 0.0 }
-  };
-
+// Per-vertex RGB + weight overlay shader: preserves original PBR skin/teeka/Tripundra textures
+// wherever aZoneWeight == 0, and blends heatmap / hover / select tints cleanly across any zone.
+function attachMuscleOverlayShader(material) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uHighlightColor = uniforms.uHighlightColor;
-    shader.uniforms.uHighlightStrength = uniforms.uHighlightStrength;
-
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float aMuscleHighlight;\nvarying float vMuscleHighlight;'
+        '#include <common>\nattribute vec3 aZoneColor;\nattribute float aZoneWeight;\nvarying vec3 vZoneColor;\nvarying float vZoneWeight;'
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvMuscleHighlight = aMuscleHighlight;'
+        '#include <begin_vertex>\nvZoneColor = aZoneColor;\nvZoneWeight = aZoneWeight;'
       );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 uHighlightColor;\nuniform float uHighlightStrength;\nvarying float vMuscleHighlight;'
+        '#include <common>\nvarying vec3 vZoneColor;\nvarying float vZoneWeight;'
+      )
+      .replace(
+        '#include <map_fragment>',
+        '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vZoneColor, clamp(vZoneWeight * 0.56, 0.0, 0.74));'
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uHighlightColor * (vMuscleHighlight * uHighlightStrength);'
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vZoneColor * (vZoneWeight * 0.34);'
       );
   };
 
-  material.customProgramCacheKey = () => 'swasthya-muscle-highlight-v1';
+  material.customProgramCacheKey = () => 'swasthya-muscle-heatmap-v2';
   material.needsUpdate = true;
-  return uniforms;
 }
 
 function buildSculptedPhysique(gender, palette) {
@@ -466,7 +594,8 @@ async function tryLoadCustomGlb(gender, palette) {
         const normAttr = geom.getAttribute('normal');
         const count = posAttr.count;
         const vertexMuscles = new Array(count);
-        const highlightArray = new Float32Array(count);
+        const zoneColorArray = new Float32Array(count * 3);
+        const zoneWeightArray = new Float32Array(count);
 
         normalMat.getNormalMatrix(mesh.matrixWorld);
 
@@ -481,16 +610,19 @@ async function tryLoadCustomGlb(gender, palette) {
           vertexMuscles[i] = classifySingleMeshVertex(ny, ax, nz);
         }
 
-        const highlightAttr = new THREE.BufferAttribute(highlightArray, 1);
-        highlightAttr.setUsage(THREE.DynamicDrawUsage);
-        geom.setAttribute('aMuscleHighlight', highlightAttr);
+        const zoneColorAttr = new THREE.BufferAttribute(zoneColorArray, 3);
+        const zoneWeightAttr = new THREE.BufferAttribute(zoneWeightArray, 1);
+        zoneColorAttr.setUsage(THREE.DynamicDrawUsage);
+        zoneWeightAttr.setUsage(THREE.DynamicDrawUsage);
+        geom.setAttribute('aZoneColor', zoneColorAttr);
+        geom.setAttribute('aZoneWeight', zoneWeightAttr);
 
         const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
         const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: palette.baseColor, roughness: 0.6 });
         if (mat.isMeshStandardMaterial) {
           mat.roughness = Math.max(mat.roughness ?? 0.6, 0.55);
         }
-        const uniforms = attachMuscleHighlightShader(mat, palette);
+        attachMuscleOverlayShader(mat);
         mesh.material = mat;
         mesh.userData.vertexMuscles = vertexMuscles;
 
@@ -499,9 +631,9 @@ async function tryLoadCustomGlb(gender, palette) {
         singleMeshZoneTargets.push({
           mesh,
           vertexMuscles,
-          highlightAttr,
-          uniforms,
-          paintedId: null
+          zoneColorAttr,
+          zoneWeightAttr,
+          lastPaintKey: ''
         });
       }
     }
@@ -568,8 +700,12 @@ function createMuscleInspectorSheet() {
         </div>
 
         <div class="muscle-info-block">
-          <h4>Key Form Cue</h4>
+          <h4>Key Form Cue & Biomechanics</h4>
           <p id="miCue"></p>
+          <div class="muscle-cue-meta">
+            <span class="muscle-tempo-pill" id="miTempo">Tempo 3-1-X</span>
+            <span id="miFault"></span>
+          </div>
         </div>
 
         <div class="muscle-info-block">
@@ -591,6 +727,7 @@ function createMuscleInspectorSheet() {
 
 export function initPhysique3D() {
   if (physiqueInstance) return physiqueInstance;
+  injectScopedStyles();
 
   const mount = document.getElementById('physiqueCanvasMount');
   const stageHost = document.getElementById('physiqueStageHost');
@@ -603,32 +740,71 @@ export function initPhysique3D() {
     return null;
   }
 
-  // Protect against CSS height collapse from other dashboard updates
   if (mount.clientHeight < 200) {
     mount.style.minHeight = '360px';
   }
   if (placeholder) placeholder.hidden = true;
 
+  let viewMode = 'inspect';
+  try {
+    const savedMode = localStorage.getItem(MODE_STORAGE_KEY);
+    if (savedMode === 'heatmap' || savedMode === 'inspect') {
+      viewMode = savedMode;
+    }
+  } catch {
+    viewMode = 'inspect';
+  }
+
   const genderBadge = document.getElementById('homeGenderBadge');
   let spinToggleBtn = document.getElementById('physiqueSpinToggleBtn');
-  if (!spinToggleBtn && stageTop) {
-    const controlsWrap = document.createElement('div');
-    controlsWrap.className = 'physique-stage-controls';
+  let controlsWrap = stageTop?.querySelector('.physique-stage-controls');
 
+  if (!controlsWrap && stageTop) {
+    controlsWrap = document.createElement('div');
+    controlsWrap.className = 'physique-stage-controls';
+    if (genderBadge) {
+      stageTop.insertBefore(controlsWrap, genderBadge);
+    } else {
+      stageTop.appendChild(controlsWrap);
+    }
+  }
+
+  // Add Inspect / 7d Volume pill switcher
+  let inspectModeBtn = document.getElementById('shareeraModeInspectBtn');
+  let heatmapModeBtn = document.getElementById('shareeraModeHeatmapBtn');
+  if (!inspectModeBtn && controlsWrap) {
+    const modeGroup = document.createElement('div');
+    modeGroup.className = 'stage-mode-group';
+    modeGroup.setAttribute('role', 'tablist');
+    modeGroup.setAttribute('aria-label', '3D View Mode');
+
+    inspectModeBtn = document.createElement('button');
+    inspectModeBtn.type = 'button';
+    inspectModeBtn.id = 'shareeraModeInspectBtn';
+    inspectModeBtn.className = 'stage-mode-btn';
+    inspectModeBtn.textContent = 'Inspect';
+
+    heatmapModeBtn = document.createElement('button');
+    heatmapModeBtn.type = 'button';
+    heatmapModeBtn.id = 'shareeraModeHeatmapBtn';
+    heatmapModeBtn.className = 'stage-mode-btn';
+    heatmapModeBtn.textContent = '7d Volume';
+
+    modeGroup.append(inspectModeBtn, heatmapModeBtn);
+    controlsWrap.appendChild(modeGroup);
+  }
+
+  if (!spinToggleBtn && controlsWrap) {
     spinToggleBtn = document.createElement('button');
     spinToggleBtn.type = 'button';
     spinToggleBtn.id = 'physiqueSpinToggleBtn';
     spinToggleBtn.className = 'stage-mini-btn';
     spinToggleBtn.textContent = 'Pause';
     spinToggleBtn.title = 'Pause or resume turntable rotation';
-
     controlsWrap.appendChild(spinToggleBtn);
-    if (genderBadge) {
-      stageTop.insertBefore(controlsWrap, genderBadge);
-      controlsWrap.appendChild(genderBadge);
-    } else {
-      stageTop.appendChild(controlsWrap);
-    }
+  }
+  if (genderBadge && controlsWrap && genderBadge.parentElement !== controlsWrap) {
+    controlsWrap.appendChild(genderBadge);
   }
 
   let hoverChip = mount.querySelector('.physique-hover-chip');
@@ -638,6 +814,22 @@ export function initPhysique3D() {
     mount.appendChild(hoverChip);
   }
 
+  let heatmapBar = mount.querySelector('.physique-heatmap-bar');
+  if (!heatmapBar) {
+    heatmapBar = document.createElement('div');
+    heatmapBar.className = 'physique-heatmap-bar';
+    heatmapBar.innerHTML = `
+      <div class="hm-legend">
+        <span class="hm-item"><i class="hm-dot neglected"></i>0 sets</span>
+        <span class="hm-item"><i class="hm-dot building"></i>Building</span>
+        <span class="hm-item"><i class="hm-dot optimal"></i>Target hit</span>
+      </div>
+      <span class="hm-summary" id="shareeraHeatmapSummary">0/14 trained (7d)</span>
+    `;
+    mount.appendChild(heatmapBar);
+  }
+  const heatmapSummaryEl = heatmapBar.querySelector('#shareeraHeatmapSummary');
+
   const sheet = createMuscleInspectorSheet();
   const miDesiName = sheet.querySelector('#miDesiName');
   const miTitle = sheet.querySelector('#miTitle');
@@ -646,6 +838,8 @@ export function initPhysique3D() {
   const miLastTrained = sheet.querySelector('#miLastTrained');
   const miRole = sheet.querySelector('#miRole');
   const miCue = sheet.querySelector('#miCue');
+  const miTempo = sheet.querySelector('#miTempo');
+  const miFault = sheet.querySelector('#miFault');
   const miExerciseChips = sheet.querySelector('#miExerciseChips');
   const miQuickLogBtn = sheet.querySelector('#miQuickLogBtn');
   const miBrowseBtn = sheet.querySelector('#miBrowseBtn');
@@ -711,6 +905,45 @@ export function initPhysique3D() {
   let isDragging = false;
   let isPopupOpen = false;
   let activeMuscleObj = null;
+  let weeklySnapshot = getAllWeeklyMuscleStats();
+
+  function refreshWeeklySnapshot() {
+    weeklySnapshot = getAllWeeklyMuscleStats();
+    if (heatmapSummaryEl) {
+      const { trainedCount, undertrained } = weeklySnapshot;
+      if (trainedCount === 0) {
+        heatmapSummaryEl.textContent = '0/14 trained • Log a set to light up';
+      } else if (undertrained.length === 0) {
+        heatmapSummaryEl.textContent = '14/14 groups trained (7d)';
+      } else {
+        const sample = undertrained
+          .slice(0, 3)
+          .map((id) => MUSCLE_ATLAS[id]?.name.split(' ')[0] || id)
+          .join(', ');
+        heatmapSummaryEl.textContent = `${trainedCount}/14 trained • Missed: ${sample}`;
+      }
+    }
+  }
+
+  function syncModeButtons() {
+    const isHeatmap = viewMode === 'heatmap';
+    inspectModeBtn?.classList.toggle('active', !isHeatmap);
+    heatmapModeBtn?.classList.toggle('active', isHeatmap);
+    mount.classList.toggle('heatmap-active', isHeatmap);
+    if (heatmapBar) heatmapBar.hidden = !isHeatmap;
+  }
+
+  function setViewMode(nextMode) {
+    viewMode = nextMode === 'heatmap' ? 'heatmap' : 'inspect';
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, viewMode);
+    } catch {
+      // ignore
+    }
+    syncModeButtons();
+    refreshWeeklySnapshot();
+    applyHighlightColors();
+  }
 
   function disposeActiveRig() {
     if (!activeRig) return;
@@ -729,6 +962,31 @@ export function initPhysique3D() {
     activeRig = null;
   }
 
+  const tmpColor = new THREE.Color();
+
+  function resolveZoneVisual(muscleId) {
+    if (!muscleId) return null;
+
+    if (muscleId === selectedMuscleId) {
+      return { hex: palette.selectColor, weight: 0.96 };
+    }
+    if (muscleId === hoveredMuscleId) {
+      return { hex: palette.hoverColor, weight: 0.82 };
+    }
+    if (viewMode !== 'heatmap') {
+      return null;
+    }
+
+    const stat = weeklySnapshot.byMuscle[muscleId];
+    if (!stat || stat.status === 'neglected') {
+      return { hex: palette.heatmap.neglected, weight: 0.36 };
+    }
+    if (stat.status === 'building') {
+      return { hex: palette.heatmap.building, weight: 0.56 };
+    }
+    return { hex: palette.heatmap.optimal, weight: 0.78 };
+  }
+
   function applyHighlightColors() {
     if (!activeRig) return;
     palette = getThemePalette();
@@ -740,16 +998,15 @@ export function initPhysique3D() {
       activeRig.ringMat.emissive.setHex(palette.pedestalColor);
     }
 
+    // 1. Procedural or segmented multi-mesh highlights
     for (const [mId, mat] of activeRig.muscleMatMap.entries()) {
       const keepTex = Boolean(mat.userData?.preserveTexture);
-      if (mId === selectedMuscleId) {
-        if (!keepTex) mat.color.setHex(palette.selectColor);
-        mat.emissive.setHex(keepTex ? palette.selectColor : palette.selectEmissive);
-        mat.emissiveIntensity = keepTex ? 0.42 : 0.55;
-      } else if (mId === hoveredMuscleId) {
-        if (!keepTex) mat.color.setHex(palette.hoverColor);
-        mat.emissive.setHex(keepTex ? palette.hoverColor : palette.hoverEmissive);
-        mat.emissiveIntensity = keepTex ? 0.3 : 0.42;
+      const vis = resolveZoneVisual(mId);
+
+      if (vis) {
+        if (!keepTex) mat.color.setHex(vis.hex);
+        mat.emissive.setHex(vis.hex);
+        mat.emissiveIntensity = keepTex ? vis.weight * 0.45 : vis.weight * 0.38;
       } else {
         if (!keepTex) mat.color.setHex(palette.muscleColor);
         mat.emissive.setHex(0x000000);
@@ -757,27 +1014,46 @@ export function initPhysique3D() {
       }
     }
 
-    const activeId = selectedMuscleId || hoveredMuscleId;
+    // 2. Single-mesh textured GLB per-vertex RGB + weight overlay
+    const themeKey = document.documentElement.dataset.theme || 'light';
+    const paintKey = `${themeKey}|${viewMode}|${hoveredMuscleId || ''}|${selectedMuscleId || ''}|${weeklySnapshot.totalSets}|${weeklySnapshot.trainedCount}`;
+
     for (const target of activeRig.singleMeshZoneTargets || []) {
-      if (!activeId) {
-        target.uniforms.uHighlightStrength.value = 0.0;
-        continue;
-      }
+      if (target.lastPaintKey === paintKey) continue;
+      target.lastPaintKey = paintKey;
 
-      if (target.paintedId !== activeId) {
-        const arr = target.highlightAttr.array;
-        const vMuscles = target.vertexMuscles;
-        for (let i = 0; i < vMuscles.length; i++) {
-          arr[i] = vMuscles[i] === activeId ? 1.0 : 0.0;
+      // Precompute color + weight lookup per muscleId so vertex loop stays O(N) with zero allocations
+      const visualCache = {};
+      for (const mId of Object.keys(MUSCLE_ATLAS)) {
+        const vis = resolveZoneVisual(mId);
+        if (vis) {
+          tmpColor.setHex(vis.hex);
+          visualCache[mId] = [tmpColor.r, tmpColor.g, tmpColor.b, vis.weight];
+        } else {
+          visualCache[mId] = null;
         }
-        target.highlightAttr.needsUpdate = true;
-        target.paintedId = activeId;
       }
 
-      target.uniforms.uHighlightColor.value.setHex(
-        selectedMuscleId ? palette.selectColor : palette.hoverColor
-      );
-      target.uniforms.uHighlightStrength.value = selectedMuscleId ? 0.48 : 0.32;
+      const vMuscles = target.vertexMuscles;
+      const cArr = target.zoneColorAttr.array;
+      const wArr = target.zoneWeightAttr.array;
+
+      for (let i = 0; i < vMuscles.length; i++) {
+        const mId = vMuscles[i];
+        const entry = mId ? visualCache[mId] : null;
+        const cIdx = i * 3;
+        if (entry) {
+          cArr[cIdx] = entry[0];
+          cArr[cIdx + 1] = entry[1];
+          cArr[cIdx + 2] = entry[2];
+          wArr[i] = entry[3];
+        } else {
+          wArr[i] = 0.0;
+        }
+      }
+
+      target.zoneColorAttr.needsUpdate = true;
+      target.zoneWeightAttr.needsUpdate = true;
     }
 
     ambientLight.intensity = palette.ambientIntensity;
@@ -800,6 +1076,7 @@ export function initPhysique3D() {
     disposeActiveRig();
     activeRig = customGlb || buildSculptedPhysique(currentGender, palette);
     turntable.add(activeRig.root);
+    refreshWeeklySnapshot();
     applyHighlightColors();
     syncSize();
   }
@@ -823,6 +1100,7 @@ export function initPhysique3D() {
     activeMuscleObj = muscle;
     selectedMuscleId = muscleId;
     isPopupOpen = true;
+    refreshWeeklySnapshot();
     applyHighlightColors();
 
     const stats = getWeeklyMuscleStats(muscleId);
@@ -838,6 +1116,8 @@ export function initPhysique3D() {
     miLastTrained.textContent = lastLabel;
     miRole.textContent = muscle.role;
     miCue.textContent = muscle.cue;
+    if (miTempo) miTempo.textContent = `Tempo ${muscle.tempo || '3-1-X'}`;
+    if (miFault) miFault.textContent = muscle.commonFault ? `Avoid: ${muscle.commonFault}` : '';
 
     miExerciseChips.innerHTML = '';
     for (const ex of muscle.topExercises) {
@@ -931,7 +1211,11 @@ export function initPhysique3D() {
       renderer.domElement.style.cursor = hitId ? 'pointer' : 'grab';
       if (hitId && MUSCLE_ATLAS[hitId]) {
         const m = MUSCLE_ATLAS[hitId];
-        hoverChip.textContent = `${m.name} • Tap for details`;
+        const sets = weeklySnapshot.byMuscle[hitId]?.sets ?? 0;
+        hoverChip.textContent =
+          viewMode === 'heatmap'
+            ? `${m.name} • ${sets} sets (7d)`
+            : `${m.name} • Tap for details`;
         hoverChip.classList.add('visible');
       } else {
         hoverChip.classList.remove('visible');
@@ -978,12 +1262,24 @@ export function initPhysique3D() {
     spinToggleBtn.textContent = userPausedSpin ? 'Spin' : 'Pause';
   });
 
+  inspectModeBtn?.addEventListener('click', () => setViewMode('inspect'));
+  heatmapModeBtn?.addEventListener('click', () => setViewMode('heatmap'));
+
   window.addEventListener('swasthya:gender-preview', (e) => {
     const nextGender = e.detail?.gender;
     if (nextGender && nextGender !== currentGender) {
       loadPhysique(nextGender);
     }
   });
+
+  const handleLogRefresh = () => {
+    refreshWeeklySnapshot();
+    applyHighlightColors();
+  };
+  window.addEventListener('storage', handleLogRefresh);
+  window.addEventListener('focus', handleLogRefresh);
+  window.addEventListener('swasthya:logs-updated', handleLogRefresh);
+  window.addEventListener('swasthya:workout-logged', handleLogRefresh);
 
   const themeObserver = new MutationObserver(() => applyHighlightColors());
   themeObserver.observe(document.documentElement, {
@@ -1005,12 +1301,15 @@ export function initPhysique3D() {
   if (homeView) {
     const visObserver = new MutationObserver(() => {
       if (!homeView.hidden) {
+        refreshWeeklySnapshot();
+        applyHighlightColors();
         requestAnimationFrame(syncSize);
       }
     });
     visObserver.observe(homeView, { attributes: true, attributeFilter: ['hidden', 'class'] });
   }
   syncSize();
+  syncModeButtons();
 
   let lastTime = performance.now();
   function animate(now) {
@@ -1033,12 +1332,13 @@ export function initPhysique3D() {
 
   physiqueInstance = {
     setGender: loadPhysique,
-    openMuscle: openMuscleSheet
+    openMuscle: openMuscleSheet,
+    setViewMode,
+    refreshHeatmap: handleLogRefresh
   };
   return physiqueInstance;
 }
 
-// Auto-boot independently so errors in app.js or graphs cannot block the 3D stage
 function autoBootPhysique3D() {
   if (!physiqueInstance && document.getElementById('physiqueCanvasMount')) {
     initPhysique3D();
