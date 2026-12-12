@@ -34,7 +34,7 @@ export const MUSCLE_ATLAS = {
     weeklyTarget: '10–16 sets',
     searchQuery: 'shoulder',
     topExercises: ['Overhead Dumbbell Press', 'Lateral Raise', 'Reverse Pec Fly', 'Pike Dand'],
-    logKeywords: ['shoulder', 'delt', 'overhead', 'ohp', 'lateral', 'arnold', 'face pull', 'military', 'pike', 'reverse pec']
+    logKeywords: ['shoulder', 'delt', 'overhead', 'ohp', 'lateral', 'arnold', 'face pull', 'military', 'pike', 'reverse pec', 'gada']
   },
   traps: {
     id: 'traps',
@@ -194,7 +194,7 @@ export const MUSCLE_ATLAS = {
     weeklyTarget: '10–16 sets',
     searchQuery: 'squat',
     topExercises: ['Bulgarian Split Squat', 'Barbell / Goblet Squat', 'Sadharan Baithak', 'Leg Press'],
-    logKeywords: ['quad', 'squat', 'baithak', 'leg press', 'leg extension', 'lunge', 'hack squat', 'split squat']
+    logKeywords: ['quad', 'squat', 'baithak', 'leg press', 'leg extension', 'lunge', 'hack squat', 'split squat', 'cycling']
   },
   hamstrings: {
     id: 'hamstrings',
@@ -226,7 +226,7 @@ export const MUSCLE_ATLAS = {
     weeklyTarget: '6–12 sets',
     searchQuery: 'calf',
     topExercises: ['Standing Calf Raise', 'Seated Calf Raise', 'Single-Leg Step Raise', 'Jump Rope'],
-    logKeywords: ['calf', 'calves', 'heel raise', 'tiptoe', 'skipping', 'jump rope']
+    logKeywords: ['calf', 'calves', 'heel raise', 'tiptoe', 'skipping', 'jump rope', 'badminton', 'running']
   }
 };
 
@@ -259,9 +259,19 @@ export function resolveMuscleId(rawName) {
   return null;
 }
 
+export function matchPrimaryMuscleForExercise(rawText) {
+  const clean = String(rawText || '').trim().toLowerCase();
+  if (clean.length < 2) return null;
+  for (const id of MUSCLE_IDS) {
+    if (MUSCLE_ATLAS[id].logKeywords.some((kw) => clean.includes(kw))) {
+      return MUSCLE_ATLAS[id];
+    }
+  }
+  return null;
+}
+
 function readMergedLogs() {
   const merged = {};
-  // Read legacy key first, then newer Swasthya key so newer date entries take precedence
   for (let k = LOGS_KEYS.length - 1; k >= 0; k--) {
     try {
       const parsed = JSON.parse(localStorage.getItem(LOGS_KEYS[k]) || '{}');
@@ -292,7 +302,6 @@ function extractDayWorkouts(day) {
   return [];
 }
 
-// Single-pass 7-day volume calculation across all 14 muscle groups (used by 3D heatmap & summary)
 export function getAllWeeklyMuscleStats() {
   const allLogs = readMergedLogs();
   const byMuscle = {};
@@ -317,7 +326,19 @@ export function getAllWeeklyMuscleStats() {
     if (!workouts.length) continue;
 
     for (const w of workouts) {
-      const label = `${w?.name || ''} ${w?.exercise || ''} ${w?.muscle || ''} ${w?.category || ''} ${w?.notes || ''}`.toLowerCase();
+      const label = [
+        w?.exerciseName,
+        w?.akhadaName,
+        w?.name,
+        w?.exercise,
+        w?.muscle,
+        w?.category,
+        w?.notes
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
       const setCount = countEntrySets(w);
 
       for (const id of MUSCLE_IDS) {
