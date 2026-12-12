@@ -1,5 +1,6 @@
 // Complete Swasthya Food & Ingredient Database (IFCT India + Global Staples)
-// Includes Grams & Count/Size portions, live remote search, and validated custom DB additions.
+// Includes Grams & Count/Size portions, Protein-Density Engine, Empirical Nutrition Notes,
+// live remote search, and validated custom DB additions.
 
 const CUSTOM_DB_FOODS_KEY = 'swasthya_custom_db_foods_v1';
 
@@ -47,6 +48,35 @@ export const MICRO_META = [
   { key: 'zinc', label: 'Zinc', unit: 'mg' },
   { key: 'sodium', label: 'Sodium', unit: 'mg' },
   { key: 'phosphorus', label: 'Phosphorus', unit: 'mg' }
+];
+
+// Compact, evidence-backed Indian nutrition micro-cards (rendered via progressive disclosure)
+export const AHAR_NUTRITION_NOTES = [
+  {
+    title: 'Raw vs. Cooked Weight (3× Swing)',
+    tag: 'Accuracy',
+    body: 'Dry rice, dal, oats, and soya chunks absorb 2–3× their weight in water. 50g dry soya chunks (~26g protein) weighs ~150g boiled. Always match the database state (Dry vs. Boiled/Cooked) to what touched the scale.'
+  },
+  {
+    title: 'Dal & Peanut Butter Are Not Primary Proteins',
+    tag: 'Protein Density',
+    body: 'Cooked dal (~5.3g protein/100 kcal) is carb-dominant and peanut butter (~4.3g/100 kcal) is fat-dense. Anchor each meal around ≥9.5g/100 kcal sources (soya chunks, low-fat paneer, whey/plant protein, eggs, chicken, hung curd).'
+  },
+  {
+    title: 'Hidden Tadka & Oil Variance',
+    tag: 'Calories',
+    body: 'One unmeasured tablespoon of oil or ghee adds ~125–135 kcal with 0g protein. Logging a clean base dish plus the Tadka slider is far more accurate than picking random restaurant entries.'
+  },
+  {
+    title: 'Regular Paneer vs. Low-Fat Paneer',
+    tag: 'Macros',
+    body: 'Standard full-fat paneer carries more fat than protein (20.8g fat vs. 18.3g protein per 100g). Swapping to low-fat paneer or firm tofu during a cut nearly doubles protein per calorie.'
+  },
+  {
+    title: 'Vegetarian Protein & Leucine Threshold',
+    tag: 'Muscle Protein Synthesis',
+    body: 'Plant proteins have lower leucine density per gram than whey or eggs. Aim for 30–40g total protein per main vegetarian meal—or pair grains/dal with dairy, soy, or a scoop of pea-rice protein—to hit ~2.5–3g leucine.'
+  }
 ];
 
 // Compact builder: macros = [kcal, protein, carbs, fat, fiber, sugar]
@@ -330,6 +360,37 @@ export const LOCAL_FOODS = [
     [304, 0.3, 82.4, 0, 0.2, 82.1], [0, 0.5, 0, 0, 2, 6, 0.42, 2, 52, 0.22, 4, 4], P.tbsp)
 ];
 
+// ==================== PROTEIN DENSITY ENGINE ====================
+export function getProteinDensity(nu) {
+  const kcal = Number(nu?.kcal) || 0;
+  const protein = Number(nu?.protein) || 0;
+  const carbs = Number(nu?.carbs) || 0;
+  const fat = Number(nu?.fat) || 0;
+
+  if (kcal <= 0) {
+    return {
+      per100Kcal: 0,
+      tier: 'neutral',
+      label: 'Zero-Cal',
+      shortLabel: '0g P/100kcal'
+    };
+  }
+
+  const per100Kcal = (protein / kcal) * 100;
+  const shortLabel = `${per100Kcal.toFixed(1)}g P/100kcal`;
+
+  if (per100Kcal >= 9.5) {
+    return { per100Kcal, tier: 'high', label: 'High Protein', shortLabel };
+  }
+  if (per100Kcal >= 5.0) {
+    return { per100Kcal, tier: 'moderate', label: 'Moderate Protein', shortLabel };
+  }
+  if (fat * 9 > carbs * 4) {
+    return { per100Kcal, tier: 'fat', label: 'Fat-Dense', shortLabel };
+  }
+  return { per100Kcal, tier: 'carb', label: 'Carb-Dominant', shortLabel };
+}
+
 // ==================== CUSTOM USER DATABASE FOODS (STRICT MACRO VALIDATION) ====================
 export function loadCustomDbFoods() {
   try {
@@ -359,7 +420,6 @@ export function validateAndSaveCustomDbFood(input) {
   const fiber = Number(input.fiber);
   const sugar = input.sugar === '' || input.sugar === undefined ? 0 : Number(input.sugar);
 
-  // 1. Required text fields
   if (name.length < 2) {
     return { ok: false, error: 'Enter a proper food or ingredient name (at least 2 characters).' };
   }
@@ -367,7 +427,6 @@ export function validateAndSaveCustomDbFood(input) {
     return { ok: false, error: 'Choose a valid food category.' };
   }
 
-  // 2. All core macros must be explicitly provided and numeric
   const requiredMacros = [
     ['Calories (kcal)', input.kcal, kcal],
     ['Protein (g)', input.protein, protein],
@@ -388,7 +447,6 @@ export function validateAndSaveCustomDbFood(input) {
     return { ok: false, error: 'Sugar (g) must be 0 or greater.' };
   }
 
-  // 3. Physical nutrition law checks (per 100g)
   if (kcal > 920) {
     return { ok: false, error: 'Calories per 100g cannot exceed 920 kcal (pure fat is ~900 kcal/100g).' };
   }
@@ -411,7 +469,6 @@ export function validateAndSaveCustomDbFood(input) {
     };
   }
 
-  // 4. Atwater calorie consistency check (4*P + 4*C + 9*F vs entered kcal)
   const expectedKcal = protein * 4 + carbs * 4 + fat * 9;
   const minAllowed = Math.max(0, expectedKcal - Math.max(45, expectedKcal * 0.25));
   const maxAllowed = expectedKcal + Math.max(45, expectedKcal * 0.25);
@@ -423,7 +480,6 @@ export function validateAndSaveCustomDbFood(input) {
     };
   }
 
-  // 5. Duplicate check
   const all = getAllLocalFoods();
   const duplicate = all.find((item) => item.name.toLowerCase() === name.toLowerCase());
   if (duplicate) {
@@ -535,7 +591,6 @@ export function normalizeScannedItem(raw, idx = 0) {
   const grams = Math.max(1, Math.round(Number(raw.grams || raw.estimatedGrams || 100)));
   const name = String(raw.name || raw.item || `Scanned Item ${idx + 1}`).trim();
 
-  // Try matching a local staple to enrich micronutrients if AI omitted them
   const match = getAllLocalFoods().find(
     (lf) => lf.name.toLowerCase().includes(name.toLowerCase()) ||
             name.toLowerCase().includes(lf.name.split('(')[0].trim().toLowerCase())
