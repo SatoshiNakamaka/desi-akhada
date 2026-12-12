@@ -1,24 +1,28 @@
 /* ==========================================================================
-   SWASTHYA — MINIMALIST DESIGN OVERHAUL (Quiet Luxury + Subtle Desi Warmth)
+   SWASTHYA — ARCHITECTURAL KHADI & BASALT SYSTEM (v2)
+   Typography Quarantine • Empirical Data Legibility • Restrained Desi Warmth
    ========================================================================== */
 
 :root {
-  --bg: #faf8f5;
-  --surface: rgba(255, 255, 255, 0.86);
+  --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Light Mode: Handloom Khadi & Raw Limestone */
+  --bg: #f8f5f0;
+  --surface: rgba(255, 255, 255, 0.88);
   --surface-solid: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-soft: #f4f0ea;
+  --surface-soft: #f1ece4;
   --ink: #171412;
-  --muted: #78716c;
-  --border: rgba(23, 20, 18, 0.08);
-  --border-strong: rgba(23, 20, 18, 0.14);
+  --muted: #6f6861;
+  --border: rgba(23, 20, 18, 0.085);
+  --border-strong: rgba(23, 20, 18, 0.16);
 
-  /* Restrained Desi Accents: Terracotta Saffron & Warm Haldi */
-  --mitti: #d9531e;
-  --mitti-deep: #b83f12;
-  --haldi: #d97706;
-  --haldi-soft: rgba(217, 119, 6, 0.1);
-  --haldi-ink: #92400e;
+  /* Functional Desi Accents: Matte Sindoor/Terracotta & Haldi */
+  --mitti: #c84b18;
+  --mitti-deep: #a93b0f;
+  --haldi: #c77710;
+  --haldi-soft: rgba(199, 119, 16, 0.11);
+  --haldi-ink: #854d0e;
   --green: #15803d;
   --green-soft: rgba(21, 128, 61, 0.1);
   --green-ink: #166534;
@@ -26,25 +30,26 @@
   --red: #dc2626;
 
   --shadow-sm: 0 1px 2px rgba(23, 20, 18, 0.04);
-  --shadow-md: 0 8px 28px rgba(23, 20, 18, 0.05);
-  --radius-card: 22px;
+  --shadow-md: 0 10px 30px rgba(23, 20, 18, 0.055);
+  --radius-card: 20px;
 }
 
 html[data-theme="dark"] {
-  --bg: #0e0d0c;
-  --surface: rgba(22, 20, 18, 0.88);
-  --surface-solid: #161412;
-  --surface-elevated: #1c1917;
-  --surface-soft: #211e1b;
-  --ink: #f5f2ed;
-  --muted: #9c958e;
-  --border: rgba(245, 242, 237, 0.08);
-  --border-strong: rgba(245, 242, 237, 0.15);
+  /* Dark Mode: Volcanic Basalt & Warm Sandstone */
+  --bg: #0d0c0b;
+  --surface: rgba(22, 20, 18, 0.9);
+  --surface-solid: #151311;
+  --surface-elevated: #1d1a17;
+  --surface-soft: #221f1c;
+  --ink: #f3efe9;
+  --muted: #9a9289;
+  --border: rgba(243, 239, 233, 0.085);
+  --border-strong: rgba(243, 239, 233, 0.16);
 
-  --mitti: #f06529;
-  --mitti-deep: #ea580c;
-  --haldi: #f59e0b;
-  --haldi-soft: rgba(245, 158, 11, 0.12);
+  --mitti: #ef6228;
+  --mitti-deep: #e05016;
+  --haldi: #f0a11a;
+  --haldi-soft: rgba(240, 161, 26, 0.13);
   --haldi-ink: #fcd34d;
   --green: #22c55e;
   --green-soft: rgba(34, 197, 94, 0.12);
@@ -52,17 +57,69 @@ html[data-theme="dark"] {
   --blue: #38bdf8;
   --red: #ef4444;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42);
 }
 
-/* ==================== CALM CANVAS & TYPOGRAPHY ==================== */
+/* ==================== TYPOGRAPHY QUARANTINE & DATA CLARITY ==================== */
 body {
   background: var(--bg) !important;
   color: var(--ink) !important;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui) !important;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   letter-spacing: -0.01em;
+}
+
+/* Force clean UI font + tabular digits on all operational UI, logs, forms & metrics */
+button,
+input,
+select,
+textarea,
+table,
+th,
+td,
+label,
+small,
+.btn,
+.realm-btn,
+.streak-pill,
+.ring-val,
+.ring-sub,
+.pulse-item strong,
+.muscle-stat-box strong,
+.hm-summary,
+.exercise-card,
+.exercise-card h3,
+.exercise-card h4,
+.log-item,
+.log-row,
+.macro-val,
+.macro-num,
+.food-row,
+.food-card {
+  font-family: var(--font-ui) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep Sanskrit/cultural subtitles strictly secondary and easy to scan past */
+.sanskrit-sub,
+.exercise-sanskrit,
+.ex-sanskrit,
+.desi-subtitle,
+.exercise-card .sanskrit,
+[data-sanskrit] {
+  font-family: var(--font-ui) !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  color: var(--muted) !important;
+  letter-spacing: 0.015em !important;
+  line-height: 1.35 !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mitti);
+  outline-offset: 2px;
 }
 
 .mode-curtain {
@@ -70,15 +127,15 @@ body {
 }
 
 .akhada-bg {
-  background: radial-gradient(circle at 50% 0%, rgba(217, 83, 30, 0.045), transparent 55%) !important;
+  background: radial-gradient(circle at 50% 0%, rgba(200, 75, 24, 0.04), transparent 52%) !important;
 }
 
 html[data-theme="dark"] .akhada-bg {
-  background: radial-gradient(circle at 50% 0%, rgba(240, 101, 41, 0.07), transparent 55%) !important;
+  background: radial-gradient(circle at 50% 0%, rgba(239, 98, 40, 0.065), transparent 52%) !important;
 }
 
 .bg-grain {
-  opacity: 0.025 !important;
+  opacity: 0.02 !important;
 }
 
 .container {
@@ -88,7 +145,7 @@ html[data-theme="dark"] .akhada-bg {
 
 /* ==================== MINIMAL TOPBAR ==================== */
 .topbar {
-  background: color-mix(in srgb, var(--bg) 82%, transparent) !important;
+  background: color-mix(in srgb, var(--bg) 84%, transparent) !important;
   backdrop-filter: blur(18px) !important;
   -webkit-backdrop-filter: blur(18px) !important;
   border-bottom: 1px solid var(--border) !important;
@@ -98,7 +155,7 @@ html[data-theme="dark"] .akhada-bg {
 .topbar-saffron-line {
   height: 2px !important;
   background: linear-gradient(90deg, transparent, var(--mitti), var(--haldi), transparent) !important;
-  opacity: 0.65;
+  opacity: 0.6;
 }
 
 .topbar-inner {
@@ -109,19 +166,20 @@ html[data-theme="dark"] .akhada-bg {
   gap: 14px;
 }
 
+/* Display font allowed on brand wordmark only (does not override style.css display font) */
 .brand-wordmark strong {
-  font-family: 'Plus Jakarta Sans', sans-serif !important;
   font-weight: 800 !important;
-  font-size: 1.08rem !important;
-  letter-spacing: -0.02em !important;
+  font-size: 1.2rem !important;
+  letter-spacing: 0.01em !important;
   color: var(--ink) !important;
+  line-height: 1.1 !important;
 }
 
 .brand-logo {
   width: 30px !important;
   height: 30px !important;
   border-radius: 9px !important;
-  box-shadow: 0 2px 8px rgba(217, 83, 30, 0.22) !important;
+  box-shadow: 0 2px 8px rgba(200, 75, 24, 0.22) !important;
 }
 
 /* 3-Tab Pill Navigation */
@@ -151,7 +209,7 @@ html[data-theme="dark"] .akhada-bg {
   background: transparent !important;
   border: none !important;
   cursor: pointer;
-  transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  transition: color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .realm-switch.realm-switch-3 .realm-btn:hover {
@@ -166,7 +224,7 @@ html[data-theme="dark"] .akhada-bg {
 
 html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
   background: var(--surface-elevated) !important;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.42) !important;
 }
 
 .theme-switch {
@@ -177,7 +235,7 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
 
 /* ==================== QUIET GREETING & DATE BAR ==================== */
 .today-header {
-  padding-top: 22px !important;
+  padding-top: 20px !important;
   padding-bottom: 14px !important;
 }
 
@@ -192,7 +250,7 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
 .greeting-avatar-btn {
   width: 40px !important;
   height: 40px !important;
-  border-radius: 13px !important;
+  border-radius: 12px !important;
   background: var(--surface-soft) !important;
   border: 1px solid var(--border-strong) !important;
   color: var(--mitti) !important;
@@ -202,7 +260,8 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
 }
 
 .today-greeting {
-  font-size: 1.28rem !important;
+  font-family: var(--font-ui) !important;
+  font-size: 1.24rem !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em !important;
   margin: 0 !important;
@@ -307,7 +366,8 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
   background: transparent !important;
   border: none !important;
   color: var(--mitti) !important;
-  font-size: 0.72rem !important;
+  font-family: var(--font-ui) !important;
+  font-size: 0.7rem !important;
   font-weight: 800 !important;
   letter-spacing: 0.09em !important;
   text-transform: uppercase !important;
@@ -318,11 +378,11 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 490px;
+  min-height: 496px;
   padding: 20px 22px;
   border-radius: var(--radius-card);
   background:
-    radial-gradient(circle at 50% 44%, rgba(217, 83, 30, 0.08), transparent 62%),
+    radial-gradient(circle at 50% 44%, rgba(200, 75, 24, 0.07), transparent 60%),
     var(--surface-solid);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
@@ -332,7 +392,7 @@ html[data-theme="dark"] .realm-switch.realm-switch-3 .realm-btn.active {
 
 html[data-theme="dark"] .physique-stage-card {
   background:
-    radial-gradient(circle at 50% 44%, rgba(240, 101, 41, 0.13), transparent 62%),
+    radial-gradient(circle at 50% 44%, rgba(239, 98, 40, 0.11), transparent 60%),
     var(--surface-solid);
 }
 
@@ -342,6 +402,7 @@ html[data-theme="dark"] .physique-stage-card {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   position: relative;
   z-index: 2;
 }
@@ -364,16 +425,32 @@ html[data-theme="dark"] .physique-stage-card {
   align-items: center;
   justify-content: center;
   margin: 10px 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.physique-canvas-mount:active {
+  cursor: grabbing;
+}
+
+.physique-canvas-mount canvas {
+  position: relative;
+  z-index: 2;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  outline: none;
 }
 
 .stage-mandala {
   position: absolute;
-  width: min(320px, 82%);
+  width: min(310px, 80%);
   height: auto;
   color: var(--mitti);
-  opacity: 0.11;
+  opacity: 0.055;
   pointer-events: none;
-  animation: slowMandalaSpin 70s linear infinite;
+  animation: slowMandalaSpin 90s linear infinite;
 }
 
 @keyframes slowMandalaSpin {
@@ -388,7 +465,7 @@ html[data-theme="dark"] .physique-stage-card {
   max-width: 280px;
   padding: 22px 20px;
   border-radius: 18px;
-  background: color-mix(in srgb, var(--surface-solid) 76%, transparent);
+  background: color-mix(in srgb, var(--surface-solid) 78%, transparent);
   backdrop-filter: blur(8px);
   border: 1px dashed var(--border-strong);
 }
@@ -422,6 +499,146 @@ html[data-theme="dark"] .physique-stage-card {
   border-top: 1px solid var(--border);
 }
 
+/* 3D Stage Controls, Hover Chip & Live 7-Day Heatmap Bar */
+.physique-stage-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stage-mini-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.stage-mini-btn:hover {
+  color: var(--ink);
+  border-color: var(--mitti);
+}
+
+.stage-mode-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  gap: 2px;
+}
+
+.stage-mode-btn {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.stage-mode-btn.active {
+  background: var(--mitti);
+  color: #ffffff;
+}
+
+.physique-hover-chip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  z-index: 4;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 90%, transparent);
+  color: var(--bg);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.physique-hover-chip.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.physique-canvas-mount.heatmap-active .physique-hover-chip {
+  bottom: 56px;
+}
+
+.physique-heatmap-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-solid) 90%, transparent);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.physique-heatmap-bar[hidden] {
+  display: none !important;
+}
+
+.hm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hm-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+
+.hm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.hm-dot.neglected { background: #64748b; }
+.hm-dot.building  { background: #d4921c; }
+.hm-dot.optimal   { background: var(--mitti); }
+
+.hm-summary {
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
 /* Right Stack Cards */
 .home-side-stack {
   display: flex;
@@ -447,7 +664,8 @@ html[data-theme="dark"] .physique-stage-card {
 
 .minimal-title {
   margin: 0;
-  font-size: 1.06rem;
+  font-family: var(--font-ui) !important;
+  font-size: 1.04rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
@@ -506,7 +724,6 @@ html[data-theme="dark"] .physique-stage-card {
   justify-content: center;
   font-size: 0.92rem;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
@@ -519,7 +736,6 @@ html[data-theme="dark"] .physique-stage-card {
 .ring-sub {
   font-size: 0.72rem;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* 1-Tap Quick Action Tiles */
@@ -536,12 +752,11 @@ html[data-theme="dark"] .physique-stage-card {
   gap: 13px;
   width: 100%;
   padding: 12px 14px;
-  border-radius: 15px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--ink);
   text-align: left;
-  font: inherit;
   cursor: pointer;
   transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
 }
@@ -600,7 +815,6 @@ html[data-theme="dark"] .physique-stage-card {
   display: block;
   font-size: 1.18rem;
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
@@ -616,7 +830,7 @@ html[data-theme="dark"] .physique-stage-card {
   background: var(--border);
 }
 
-/* ==================== CLEANER VYAYAM & AHAR CARDS ==================== */
+/* ==================== CLEANER VYAYAM, AHAR & SADHANA/BALA CARDS ==================== */
 .today-card {
   background: var(--surface-solid) !important;
   border: 1px solid var(--border) !important;
@@ -625,10 +839,12 @@ html[data-theme="dark"] .physique-stage-card {
   padding: 22px 24px !important;
 }
 
+/* Primary view titles retain your Devanagari-styled display font cleanly */
 .card-display-title {
-  font-size: 1.32rem !important;
+  font-size: 1.38rem !important;
   font-weight: 800 !important;
-  letter-spacing: -0.025em !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.2 !important;
 }
 
 .streak-pill {
@@ -650,6 +866,7 @@ html[data-theme="dark"] .physique-stage-card {
   border-radius: 12px !important;
   font-weight: 700 !important;
   box-shadow: none !important;
+  min-height: 40px;
 }
 
 .btn-primary {
@@ -693,110 +910,7 @@ html[data-theme="dark"] .physique-stage-card {
 .focus-sheet {
   background: var(--surface-solid) !important;
   border: 1px solid var(--border-strong) !important;
-  border-radius: 24px !important;
-}
-
-.footer {
-  padding: 28px 0 36px !important;
-  opacity: 0.55;
-  font-size: 0.78rem !important;
-}
-
-/* ==================== RESPONSIVE ==================== */
-@media (max-width: 820px) {
-  .home-grid {
-    grid-template-columns: 1fr;
-  }
-  .physique-stage-card {
-    min-height: 390px;
-  }
-  .physique-canvas-mount {
-    min-height: 270px;
-  }
-  .topbar-inner {
-    flex-wrap: wrap;
-    padding-block: 10px;
-  }
-  .realm-switch.realm-switch-3 {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-  }
-  .realm-switch.realm-switch-3 .realm-btn {
-    flex: 1;
-    padding: 8px 10px !important;
-  }
-}
-/* ==========================================================================
-   PHASE 2: 3D INTERACTIVE SHAREERA STAGE & MUSCLE INSPECTOR POPUP
-   ========================================================================== */
-
-.physique-canvas-mount {
-  cursor: grab;
-  touch-action: pan-y;
-  user-select: none;
-}
-
-.physique-canvas-mount:active {
-  cursor: grabbing;
-}
-
-.physique-canvas-mount canvas {
-  position: relative;
-  z-index: 2;
-  width: 100% !important;
-  height: 100% !important;
-  display: block;
-  outline: none;
-}
-
-.physique-hover-chip {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%) translateY(6px);
-  z-index: 4;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 88%, transparent);
-  color: var(--bg);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  pointer-events: none;
-  opacity: 0;
-  white-space: nowrap;
-  backdrop-filter: blur(8px);
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-
-.physique-hover-chip.visible {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-.physique-stage-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.stage-mini-btn {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.stage-mini-btn:hover {
-  color: var(--ink);
-  border-color: var(--mitti);
+  border-radius: 22px !important;
 }
 
 /* Muscle Inspector Popup Sheet */
@@ -824,7 +938,6 @@ html[data-theme="dark"] .physique-stage-card {
   font-size: 1.02rem;
   font-weight: 800;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .muscle-stat-box span {
@@ -845,7 +958,7 @@ html[data-theme="dark"] .physique-stage-card {
 
 .muscle-info-block h4 {
   margin: 0 0 5px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -857,6 +970,30 @@ html[data-theme="dark"] .physique-stage-card {
   font-size: 0.88rem;
   line-height: 1.55;
   color: var(--ink);
+}
+
+.muscle-cue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-strong);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.muscle-tempo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mitti) 13%, transparent);
+  color: var(--mitti);
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 
 .muscle-ex-chips {
@@ -891,4 +1028,39 @@ html[data-theme="dark"] .physique-stage-card {
 
 .muscle-popup-actions .btn {
   flex: 1;
+}
+
+.footer {
+  padding: 28px 0 36px !important;
+  opacity: 0.55;
+  font-size: 0.78rem !important;
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 820px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+  .physique-stage-card {
+    min-height: 410px;
+  }
+  .physique-canvas-mount {
+    min-height: 280px;
+  }
+  .topbar-inner {
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+  .realm-switch.realm-switch-3 {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .realm-switch.realm-switch-3 .realm-btn {
+    flex: 1;
+    padding: 8px 10px !important;
+  }
+  .today-card {
+    padding: 18px 16px !important;
+  }
 }
